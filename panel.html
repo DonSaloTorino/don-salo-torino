@@ -453,6 +453,10 @@ body.print-stats .period-tabs,body.print-stats .export-bar,body.print-stats .s-l
 .s-counters { display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-bottom:24px; }
 .s-counter { background:#fff;border-radius:10px;border:1px solid #eee;padding:20px; }
 .s-counter.dark { background:#111;border-color:#111; }
+.s-cnt-tit { grid-column:1/-1;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#666;font-weight:700;margin:4px 0 -4px; }
+.s-counter.encurso { background:#fafafa;border-style:dashed; }
+.s-counters { grid-template-columns:repeat(3,minmax(0,1fr)); }
+@media(max-width:700px){ .s-counters { grid-template-columns:1fr 1fr; } .s-counters > .s-counter:nth-child(4), .s-counters > .s-counter:nth-child(8) { grid-column:1/-1; } }
 .s-counter.promedio { background:#eff6ff;border-color:#bfdbfe; }
 .s-counter.promedio .s-c-label { color:#1d4ed8; }
 .s-counter.promedio .s-c-num { color:#1e3a8a; }
@@ -5638,9 +5642,10 @@ function contarBebidas(os){
       if(i.tipo!=='bebida') return;
       exp[catBebida(i.nombre)] += parseInt(i.cantidad)||0;
     });
-    const pr=promosDePedido(o);
-    r.acqua   += Math.max(exp.acqua,   pr.duoAgua||0);
-    r.gassata += Math.max(exp.gassata, pr.duoBebida||0);
+    // Las de las promos (todas: 2 + A, 2 + B, 3 + A, 3 + B), igual que STATS más abajo
+    const bp=bebidasDePromos(o);
+    r.acqua   += Math.max(exp.acqua,   bp.acqua);
+    r.gassata += Math.max(exp.gassata, bp.gassata);
     r.birra   += exp.birra;
   });
   r.total = r.acqua + r.gassata + r.birra;
@@ -6438,7 +6443,14 @@ function pintarTurnos(r){
 async function sLoadData(){
   document.getElementById('s-loading').style.display='block';document.getElementById('s-content').style.display='none';
   const r=sP==='custom'?window._sCR:sRng(sP);if(!r)return;
-  document.getElementById('s-period-label').textContent=r.label;
+  {
+    const f2=d=>String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0')+'/'+d.getFullYear();
+    const dias=Math.round((new Date(r.to.getFullYear(),r.to.getMonth(),r.to.getDate()) - new Date(r.from.getFullYear(),r.from.getMonth(),r.from.getDate()))/86400000)+1;
+    const nombre = sP==='custom' ? '' : ' · '+r.label;
+    document.getElementById('s-period-label').textContent = sP==='all'
+      ? 'Período elegido: todo el historial'
+      : `Período elegido: ${f2(r.from)} → ${f2(r.to)} · ${dias} ${dias===1?'día':'días'}${nombre}`;
+  }
   const os=await sFt(r.from,r.to),emp=cE(os),bebD=contarBebidas(os),beb=bebD.total;
   sCargarMes(r.from, r.to);   // el bloque de abajo sigue el mismo período
   const[tO,wO,mO]=await Promise.all([sP==='today'?os:sFt(sRng('today').from,sRng('today').to),sP==='week'?os:sFt(sRng('week').from,sRng('week').to),sP==='month'?os:sFt(sRng('month').from,sRng('month').to)]);
@@ -6456,7 +6468,24 @@ async function sLoadData(){
     : prom.promedio!==null
       ? `${prom.dias} ${prom.dias===1?'día trabajado':'días trabajados'}`
       : 'sin días trabajados';
-  document.getElementById('s-counters').innerHTML=`<div class="s-counter promedio"><div class="s-c-label">📈 Promedio diario</div><div class="s-c-num">${promTxt}</div><div class="s-c-sub">${promSub}</div></div><div class="s-counter dark"><div class="s-c-label">Empanadas hoy</div><div class="s-c-num">${cE(tO)}</div><div class="s-c-sub">${tO.length} pedidos</div></div><div class="s-counter"><div class="s-c-label">Esta semana</div><div class="s-c-num">${cE(wO)}</div><div class="s-c-sub">${wO.length} pedidos</div></div><div class="s-counter"><div class="s-c-label">Este mes</div><div class="s-c-num">${cE(mO)}</div><div class="s-c-sub">${mO.length} pedidos</div></div><div class="s-counter"><div class="s-c-label">Bebidas · período</div><div class="s-c-num">${beb}</div><div class="s-c-sub">💧 ${bebD.acqua} · 🥤 ${bebD.gassata} · 🍺 ${bebD.birra}</div></div>`;
+  // Dos grupos bien separados, cada uno con sus fechas:
+  //  · PERÍODO ELEGIDO: cambia con los botones y el rango de fechas.
+  //  · EN CURSO: hoy, esta semana y este mes; NO cambian con el período.
+  const dd=d=>String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0');
+  const diaSem=d=>['dom','lun','mar','mié','jue','vie','sáb'][d.getDay()];
+  const rT=sRng('today'), rW=sRng('week'), rM=sRng('month');
+  const mesNom=rM.from.toLocaleString('es-AR',{month:'long',year:'numeric'});
+  const perTxt = sP==='all' ? 'todo el historial' : `${dd(r.from)} → ${dd(r.to)}`;
+  const caja=(cls,lab,num,sub)=>`<div class="s-counter ${cls}"><div class="s-c-label">${lab}</div><div class="s-c-num">${num}</div><div class="s-c-sub">${sub}</div></div>`;
+  document.getElementById('s-counters').innerHTML=
+    `<div class="s-cnt-tit">📅 Período elegido · ${perTxt}</div>`
+    + caja('promedio','📈 Promedio diario', promTxt, promSub)
+    + caja('dark','Empanadas del período', emp, `${os.length} ${os.length===1?'pedido':'pedidos'} · ${perTxt}`)
+    + caja('','Bebidas del período', beb, `💧 ${bebD.acqua} agua · 🥤 ${bebD.gassata} gaseosa · 🍺 ${bebD.birra} cerveza<br>incluye las de las promos`)
+    + `<div class="s-cnt-tit">⏱ En curso · no cambian con el período elegido</div>`
+    + caja('encurso',`Hoy · ${diaSem(rT.from)} ${dd(rT.from)}`, cE(tO), `${tO.length} ${tO.length===1?'pedido':'pedidos'}`)
+    + caja('encurso',`Esta semana · ${dd(rW.from)} → ${dd(rW.to)}`, cE(wO), `${wO.length} pedidos · de lunes a hoy`)
+    + caja('encurso',`Este mes · ${mesNom}`, cE(mO), `${mO.length} pedidos · ${dd(rM.from)} → ${dd(rM.to)}`);
   // Almuerzo y cena del período. La venta se ve; la ganancia se tapa.
   await finListo();
   sTurnosCache=resumenPorTurno(os);
