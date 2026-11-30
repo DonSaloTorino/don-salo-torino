@@ -249,7 +249,7 @@ body.print-stats .fin-cfg-btn{display:none;}
    1000 px de ancho (igual que en la PC) y se achica con zoom para que entre
    en 2 hojas A4. El zoom lo calcula imprimirStats() midiendo el alto real. */
 #s-print-head{display:none;}
-body.print-stats .stats-panel{width:1000px;max-width:none;padding:0;margin:0;}
+body.print-stats .stats-panel{width:1000px;max-width:none;padding:0;margin:0 auto;}   /* centrado en la hoja */
 body.print-stats #s-print-head{display:block;border-bottom:2px solid #111;padding-bottom:8px;margin-bottom:14px;}
 body.print-stats .sph-tit{font-size:18px;font-weight:700;letter-spacing:2px;}
 body.print-stats .sph-sub{font-size:11px;color:#555;margin-top:3px;letter-spacing:.5px;}
@@ -283,6 +283,10 @@ body.print-stats .period-tabs,body.print-stats .export-bar,body.print-stats .s-l
   body.print-stats .s-chart-wrap,body.print-stats .s-period-total-box,body.print-stats .s-base-aviso{break-inside:avoid;}
   body.print-stats .s-section-title{break-after:avoid;}
   body.print-stats .modal-overlay,body.print-stats [id$="-panel"]:not(#stats-panel){display:none!important;}
+  /* En el papel solo van las estadísticas: se oculta todo lo demás, incluidos los
+     íconos que meten las extensiones del navegador (por ejemplo McAfee) */
+  body.print-stats > *:not(#stats-panel){display:none!important;}
+  html:has(body.print-stats) > *:not(head):not(body){display:none!important;}
 }
 @media print {
   body{background:#fff;} .header,.stats-bar,.card-footer,.no-print{display:none!important;}
