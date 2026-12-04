@@ -2034,8 +2034,12 @@ const LISTAS_PRECIOS = [
       deliveroo: {
         comision: 0.30,
         sueltas: { classica: 5.50, speciale: 5.75 },
-        // Bebidas en la app (desde el 23/11/2026 entran en la facturación)
+        // Bebidas en la app (desde el 23/11/2026 entran en la facturación).
+        // Hasta el 03/12: agua €2,50, gaseosa y cerveza €3,00.
         bebidas: { acqua: 2.50, gassata: 3.00 },
+        // Desde el 04/12/2026 (lista que pasó Ra): agua naturale y frizzante €2,00,
+        // Coca-Cola, Coca-Cola Zero y Fanta €2,50, Corona y Quilmes €3,50.
+        bebidasDesde: [ { desde:'2026-12-04', acqua:2.00, gassata:2.50, birra:3.50 } ],
         combos: {
           dueTavola: { label:'Due A Tavola', n:6,  precio:33.00 },
           treTavola: { label:'Tre A Tavola', n:9,  precio:49.50 },
@@ -2454,6 +2458,7 @@ const FIN_DEF = {
   ivaEmp:0.10, ivaBeb:0.22, ivaEnv:0.10,          // envío: a confirmar con la contadora
   precioAgua:1.50, precioBebida:2.00,              // para partir el IVA de las promos
   costoAgua:0.22,  costoBebida:0.55,
+  costoBirra:0.55,                                 // cerveza (Corona, Quilmes): poner el costo real
   bebidasSueltas:false,                            // si se activa, las sueltas suman a precio de lista
   comGlovo:0.30, comDeliveroo:0.30, comJustEat:0.315,
   // Descuento de Glovo con fecha: no existía en octubre. El 31/10 fue la
@@ -2540,6 +2545,15 @@ function bebidasDePromos(o){
   });
   return r;
 }
+// Precio de una bebida en una plataforma, vigente en la fecha.
+// cat: 'acqua' | 'gassata' | 'birra'. Si la lista no tiene cerveza, va al precio de la gaseosa.
+function platPrecioBebida(plat, cat, fecha){
+  let b=plat.bebidas||{};
+  [...(plat.bebidasDesde||[])].sort((x,y)=>x.desde.localeCompare(y.desde))
+    .forEach(x=>{ if(String(fecha)>=x.desde) b=x; });
+  if(typeof b[cat]==='number') return b[cat];
+  return typeof b.gassata==='number' ? b.gassata : 0;
+}
 function finComision(k){
   if(k==='glovo')     return FIN.comGlovo||0;
   if(k==='deliveroo') return FIN.comDeliveroo||0;
@@ -2567,15 +2581,15 @@ function finPedido(o){
   if(pBeb>lista) pBeb=lista;
   r.mercBeb = bp.acqua*FIN.costoAgua + bp.gassata*FIN.costoBebida;
   r.pEmp = lista - pBeb;
-  // Bebidas en Deliveroo y Just Eat: se cobran a su precio de la app
-  // (agua €2,50 / bebida €3,00), con IVA 22% y dentro de la comisión.
+  // Bebidas en Deliveroo y Just Eat: se cobran al precio de la app vigente
+  // ese día (platPrecioBebida), con IVA 22% y dentro de la comisión.
   const platB = CANALES[k] && CANALES[k].delivery ? platDe(k, listaDePedido(o), f) : null;
   if(platB && platB.bebidas){
     (o.items||[]).forEach(i=>{
       if(i.tipo!=='bebida') return;
-      const q=parseInt(i.cantidad)||0, c=catBebida(i.nombre)==='acqua'?'acqua':'gassata';
-      pBeb += q*(platB.bebidas[c]||0);
-      r.mercBeb += q*(c==='acqua'?FIN.costoAgua:FIN.costoBebida);
+      const q=parseInt(i.cantidad)||0, c=catBebida(i.nombre);
+      pBeb += q*platPrecioBebida(platB, c, f);
+      r.mercBeb += q*(c==='acqua'?FIN.costoAgua:c==='birra'?(FIN.costoBirra??FIN.costoBebida):FIN.costoBebida);
     });
   }
   // Bebidas sueltas: por defecto no suman (decisión de Ra)
@@ -3177,7 +3191,9 @@ function renderPromos(){
         </div>
       </div>`;
     }).join('')
-    + `<div style="font-size:11px;color:#999;margin-top:6px;">Sueltas: clásica ${eur(plat.sueltas.classica)} · especial ${eur(plat.sueltas.speciale)}</div>`;
+    + `<div style="font-size:11px;color:#999;margin-top:6px;">Sueltas: clásica ${eur(plat.sueltas.classica)} · especial ${eur(plat.sueltas.speciale)}`
+    + (plat.bebidas ? (()=>{ const h=cocFechaStr(new Date()); return ` · agua ${eur(platPrecioBebida(plat,'acqua',h))} · gaseosa ${eur(platPrecioBebida(plat,'gassata',h))} · cerveza ${eur(platPrecioBebida(plat,'birra',h))}`; })() : '')
+    + `<br>Los combos no se marcan solos: copiá los del ticket.</div>`;
     return;
   }
   // Cartelito con la lista de precios que rige hoy, y cuándo entra la próxima
@@ -3228,7 +3244,8 @@ function precioEnVivo(){
     const aviso = cub>total ? `⚠️ los combos cubren ${cub} y hay ${total}` : '';
     // + las bebidas al precio de la app
     let beb=0;
-    if(platV.bebidas) BEB.forEach(b=>{ const q=bQ[b.id]||0; if(q) beb+=q*(platV.bebidas[catBebida(b.nombre)==='acqua'?'acqua':'gassata']||0); });
+    const hoyB=cocFechaStr(new Date());
+    if(platV.bebidas) BEB.forEach(b=>{ const q=bQ[b.id]||0; if(q) beb+=q*platPrecioBebida(platV, catBebida(b.nombre), hoyB); });
     return {texto:eur(precioPlataforma(c,s,comboQ,platV)+beb), aviso};
   }
   if(CANALES[canalActivo] && CANALES[canalActivo].delivery && L.combosDelivery){
@@ -3455,6 +3472,13 @@ window.confirmarManual=async function(){
     if(cub>totalEmp){
       alert(`Los combos cubren ${cub} empanadas y cargaste ${totalEmp}. Revisá el pedido.`);
       return;
+    }
+    // Los combos son precio cerrado y no se deducen solos: si no se marcan,
+    // el pedido se cobra como sueltas (ej.: 1 Caprese + Due a Tavola daba €39,75 en vez de €38,50)
+    const minCombo=Math.min(...Object.values(platG.combos).map(x=>x.n));
+    if(cub===0 && totalEmp>=minCombo){
+      const nombres=Object.values(platG.combos).map(x=>x.label+' ('+x.n+')').join(', ');
+      if(!confirm(`Cargaste ${totalEmp} empanadas de ${CANALES[canalActivo].label} y NINGÚN combo.\n\n¿El ticket tiene ${nombres}?\n\nCancelar = volver y marcar el combo.\nAceptar = guardar todo como sueltas.`)) return;
     }
   }
   if(esDelivery && !platG){
@@ -6267,6 +6291,7 @@ window.finAbrirCfg=async function(){
       <label>Precio bebida €${num('fin-pBeb',FIN.precioBebida)}</label>
       <label>Costo agua €${num('fin-cAgua',FIN.costoAgua)}</label>
       <label>Costo bebida €${num('fin-cBeb',FIN.costoBebida)}</label>
+      <label>Costo cerveza €${num('fin-cBirra',FIN.costoBirra??FIN.costoBebida)}</label>
       <label class="fin-chk"><input type="checkbox" id="fin-sueltas" ${FIN.bebidasSueltas?'checked':''}> Sumar las bebidas sueltas a la facturación</label>
     </div>
 
@@ -6399,13 +6424,13 @@ window.finGuardarCfg=async function(){
   const nuevo={
     costoEmpHist:hist,
     ivaEmp:p('fin-ivaEmp'), ivaBeb:p('fin-ivaBeb'), ivaEnv:p('fin-ivaEnv'),
-    precioAgua:n('fin-pAgua'), precioBebida:n('fin-pBeb'), costoAgua:n('fin-cAgua'), costoBebida:n('fin-cBeb'),
+    precioAgua:n('fin-pAgua'), precioBebida:n('fin-pBeb'), costoAgua:n('fin-cAgua'), costoBebida:n('fin-cBeb'), costoBirra:n('fin-cBirra'),
     bebidasSueltas:document.getElementById('fin-sueltas').checked,
     comGlovo:p('fin-cGlovo'), descGlovoHist, comDeliveroo:p('fin-cDeliveroo'), comJustEat:p('fin-cJustEat'),
     fijos, meses:finMesesEdit||{}, modificadoMs:Date.now()
   };
   const env=n('fin-envio'), rid=n('fin-rider');
-  const nums=[nuevo.ivaEmp,nuevo.ivaBeb,nuevo.ivaEnv,nuevo.precioAgua,nuevo.precioBebida,nuevo.costoAgua,nuevo.costoBebida,nuevo.comGlovo,nuevo.comDeliveroo,nuevo.comJustEat,env,rid];
+  const nums=[nuevo.ivaEmp,nuevo.ivaBeb,nuevo.ivaEnv,nuevo.precioAgua,nuevo.precioBebida,nuevo.costoAgua,nuevo.costoBebida,nuevo.costoBirra,nuevo.comGlovo,nuevo.comDeliveroo,nuevo.comJustEat,env,rid];
   if(nums.some(x=>isNaN(x)||x<0) || nuevo.ivaEmp>=1 || nuevo.comGlovo>=1){ alert('Hay un valor vacío o fuera de rango.'); return; }
   const btn=document.getElementById('fin-guardar'); btn.disabled=true; btn.textContent='Guardando...';
   try{
