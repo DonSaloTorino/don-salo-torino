@@ -944,6 +944,30 @@ body.print-stats .period-tabs,body.print-stats .export-bar,body.print-stats .s-l
 .tav-sug.show{display:flex;}
 .tav-sug-item{padding:9px 12px;font-size:12px;cursor:pointer;border-bottom:1px solid #f3f3f3;}
 .tav-sug-item:hover{background:#f3f4f6;}
+/* ── SALA: reservas de mesa (prenota.html) ── */
+.sala-online{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:#fff;border:1px solid #eee;border-radius:10px;padding:10px 14px;margin-bottom:12px;font-size:12px;}
+.sala-dias{display:flex;gap:6px;overflow-x:auto;margin-bottom:14px;padding-bottom:4px;align-items:stretch;}
+.sala-dia{flex:0 0 auto;min-width:70px;padding:7px 9px;border:1px solid #ddd;border-radius:9px;background:#fff;cursor:pointer;text-align:center;font-family:'DM Sans',sans-serif;color:#111;}
+.sala-dia b{display:block;font-size:18px;line-height:1.2;}
+.sala-dia small{display:block;font-size:10px;color:#999;letter-spacing:.5px;}
+.sala-dia.sel{background:#111;color:#fff;border-color:#111;}
+.sala-dia.sel small{color:#bbb;}
+.sala-dia.cerr{opacity:.5;}
+.sala-fecha-in{padding:7px 9px;border:1px solid #ddd;border-radius:9px;font-family:'DM Sans',sans-serif;font-size:12px;}
+.sala-cab{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;}
+.sala-bloq{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:12px;}
+.sala-nota{font-size:11px;color:#999;}
+.sala-aviso{background:#fee2e2;color:#991b1b;border-radius:8px;padding:9px 12px;font-size:12px;font-weight:600;margin-bottom:12px;}
+.sala-grid{display:grid;gap:4px 0;background:#fff;border:1px solid #eee;border-radius:10px;padding:10px 12px;overflow-x:auto;margin-bottom:8px;}
+.sala-hh{font-size:10px;color:#999;border-left:1px solid #e5e7eb;padding-left:3px;}
+.sala-u{font-size:10.5px;font-weight:700;letter-spacing:.5px;padding:0 8px 0 0;white-space:nowrap;display:flex;align-items:center;min-height:36px;}
+.sala-u.bloq{color:#bbb;text-decoration:line-through;}
+.sala-celda{background:#f9fafb;min-height:36px;}
+.sala-celda.par{border-left:1px solid #eee;}
+.sala-blk{margin:2px;border-radius:6px;padding:4px 7px;font-size:11px;line-height:1.25;background:#fde7dd;color:#9C3E22;font-weight:700;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;cursor:pointer;display:flex;align-items:center;z-index:1;}
+.sala-blk.llego{background:#d1fae5;color:#065f46;}
+.sala-form{grid-template-columns:100px 1fr;}
+.sala-form input,.sala-form select{max-width:340px;}
 /* ── GIFTCARD ── */
 .gk-buscar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;}
 .gk-cod{flex:1;min-width:220px;padding:12px 14px;border:2px solid #111;border-radius:10px;font-size:22px;font-weight:700;letter-spacing:3px;font-family:'DM Sans',sans-serif;text-transform:uppercase;}
@@ -1080,6 +1104,7 @@ body.print-stats .period-tabs,body.print-stats .export-bar,body.print-stats .s-l
       <button id="tab-pedidos" onclick="switchTab('pedidos')" style="background:#fff;color:#111;border:none;padding:6px 14px;border-radius:20px;font-size:11px;letter-spacing:1px;cursor:pointer;font-family:'DM Sans',sans-serif;font-weight:600;">🫔 PEDIDOS</button>
       <button id="tab-delivery" onclick="switchTab('delivery')" style="background:transparent;color:rgba(255,255,255,0.5);border:1px solid rgba(255,255,255,0.2);padding:6px 14px;border-radius:20px;font-size:11px;letter-spacing:1px;cursor:pointer;font-family:'DM Sans',sans-serif;">🛵 DELIVERY <span id="del-badge" style="display:none;background:#dc2626;color:#fff;border-radius:9px;padding:1px 6px;font-size:10px;margin-left:3px;"></span></button>
       <button id="tab-tavolo" onclick="switchTab('tavolo')" style="background:transparent;color:rgba(255,255,255,0.5);border:1px solid rgba(255,255,255,0.2);padding:6px 14px;border-radius:20px;font-size:11px;letter-spacing:1px;cursor:pointer;font-family:'DM Sans',sans-serif;">🍽 TAVOLO <span id="tav-badge" style="display:none;background:#dc2626;color:#fff;border-radius:9px;padding:1px 6px;font-size:10px;margin-left:3px;"></span></button>
+      <button id="tab-sala" onclick="switchTab('sala')" style="background:transparent;color:rgba(255,255,255,0.5);border:1px solid rgba(255,255,255,0.2);padding:6px 14px;border-radius:20px;font-size:11px;letter-spacing:1px;cursor:pointer;font-family:'DM Sans',sans-serif;">🪑 SALA <span id="sala-badge" style="display:none;background:#dc2626;color:#fff;border-radius:9px;padding:1px 6px;font-size:10px;margin-left:3px;"></span></button>
       <button id="tab-giftcard" onclick="switchTab('giftcard')" style="background:transparent;color:rgba(255,255,255,0.5);border:1px solid rgba(255,255,255,0.2);padding:6px 14px;border-radius:20px;font-size:11px;letter-spacing:1px;cursor:pointer;font-family:'DM Sans',sans-serif;">🎁 GIFTCARD <span id="gk-badge" style="display:none;background:#dc2626;color:#fff;border-radius:9px;padding:1px 6px;font-size:10px;margin-left:3px;"></span></button>
       <button id="tab-stats" onclick="switchTab('stats')" style="background:transparent;color:rgba(255,255,255,0.5);border:1px solid rgba(255,255,255,0.2);padding:6px 14px;border-radius:20px;font-size:11px;letter-spacing:1px;cursor:pointer;font-family:'DM Sans',sans-serif;">📊 STATS</button>
       <button id="tab-hist" onclick="switchTab('hist')" style="background:transparent;color:rgba(255,255,255,0.5);border:1px solid rgba(255,255,255,0.2);padding:6px 14px;border-radius:20px;font-size:11px;letter-spacing:1px;cursor:pointer;font-family:'DM Sans',sans-serif;">📋 HISTORIAL</button>
@@ -1595,6 +1620,24 @@ body.print-stats .period-tabs,body.print-stats .export-bar,body.print-stats .s-l
 </div>
 
 <!-- ═══════════════════════════════════════════════════════
+     SALA — reservas de mesa para la noche (página prenota.html)
+     Nombre y teléfono viven solo en reservas_privado (con sesión).
+     Nunca pasan a "pedidos": no tocan stock ni caja.
+     ═══════════════════════════════════════════════════════ -->
+<div class="beb-panel" id="sala-panel" style="display:none;">
+  <div class="del-top">
+    <div class="del-fecha">🪑 Reservas de mesa</div>
+    <button class="stock-btn stock-btn-sec" onclick="salaCopiarLink()">🔗 Link de reservas</button>
+    <button class="stock-btn stock-btn-sec" onclick="salaAbrirConfig()">⚙️ Horarios</button>
+    <button class="stock-btn" style="margin-left:auto;" onclick="salaAbrirManual()">+ Reserva</button>
+  </div>
+  <div class="sala-online" id="sala-online"></div>
+  <div class="sala-dias" id="sala-dias"></div>
+  <div id="sala-form"></div>
+  <div id="sala-dia"></div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════
      GIFTCARD — gift cards (página giftcard.html)
      Canje con saldo parcial, pagos de la web por confirmar,
      generador para el mostrador y lotes de empresas.
@@ -1890,6 +1933,8 @@ function arrancarApp(){
   iniciarListenerPedidos();
   initSabores();
   iniciarRelojControles();
+  // Reservas de mesa: se escuchan desde el login para el número rojo y el sonido
+  setTimeout(()=>{ salaEscuchar().catch(e=>console.error('sala', e)); }, 5000);
   setTimeout(()=>{
     // El interruptor de la reconciliación se lee ANTES del primer cálculo.
     // Si no, el control automático corre con el valor por defecto (encendido)
@@ -3773,7 +3818,7 @@ document.getElementById('beb-modal-overlay').addEventListener('click',e=>{if(e.t
 const TS={a:'background:#fff;color:#111;border:none;padding:6px 14px;border-radius:20px;font-size:11px;letter-spacing:1px;cursor:pointer;font-family:"DM Sans",sans-serif;font-weight:600;',i:'background:transparent;color:rgba(255,255,255,0.5);border:1px solid rgba(255,255,255,0.2);padding:6px 14px;border-radius:20px;font-size:11px;letter-spacing:1px;cursor:pointer;font-family:"DM Sans",sans-serif;'};
 window.switchTab=function(tab){
   if(tab!=='giftcard' && typeof gkCerrarCam==='function') gkCerrarCam();
-  ['pedidos','delivery','tavolo','giftcard','stats','hist','stock','coccion','bebidas'].forEach(t=>document.getElementById('tab-'+t).style.cssText=t===tab?TS.a:TS.i);
+  ['pedidos','delivery','tavolo','sala','giftcard','stats','hist','stock','coccion','bebidas'].forEach(t=>document.getElementById('tab-'+t).style.cssText=t===tab?TS.a:TS.i);
   document.getElementById('main').style.display=tab==='pedidos'?'block':'none';
   document.getElementById('stats-panel').style.display=tab==='stats'?'block':'none';
   document.getElementById('hist-panel').style.display=tab==='hist'?'block':'none';
@@ -3783,10 +3828,12 @@ window.switchTab=function(tab){
   document.getElementById('del-panel').style.display=tab==='delivery'?'block':'none';
   document.getElementById('tav-panel').style.display=tab==='tavolo'?'block':'none';
   document.getElementById('gk-panel').style.display=tab==='giftcard'?'block':'none';
-  document.getElementById('header-sub').textContent={pedidos:'Panel en tiempo real',stats:'Dashboard ventas',hist:'Historial pedidos',stock:'Control de stock',coccion:'Control de cocción',bebidas:'Gestión de bebidas',delivery:'Entregas propias',tavolo:'Pedidos de empresas',giftcard:'Gift cards'}[tab];
+  document.getElementById('sala-panel').style.display=tab==='sala'?'block':'none';
+  document.getElementById('header-sub').textContent={pedidos:'Panel en tiempo real',stats:'Dashboard ventas',hist:'Historial pedidos',stock:'Control de stock',coccion:'Control de cocción',bebidas:'Gestión de bebidas',delivery:'Entregas propias',tavolo:'Pedidos de empresas',sala:'Reservas de mesa',giftcard:'Gift cards'}[tab];
   if(tab==='stats'){sLoadFixed();sLoadData();pintarDinero();}if(tab==='hist')histLoad();if(tab==='stock'){stockInitFilters();loadUmbral();ddtLoad();stockSyncToday().then(()=>stockLoadAll());}if(tab==='coccion'){cocCargarLimite().then(()=>cocCargarAuto()).then(()=>cocLoadAll());}if(tab==='bebidas')bebInit();
   if(tab==='delivery'){delInit();pintarDinero();}
   if(tab==='tavolo'){tavInit();pintarDinero();}
+  if(tab==='sala'){salaInit();}
   if(tab==='giftcard'){gkCerrarCam();gkInit();pintarDinero();}
 };
 
@@ -4667,6 +4714,542 @@ window.tavBorrar=async function(id){
 
 // Al entrar se escuchan los pedidos aunque no abras TAVOLO: número rojo y sonido
 setTimeout(()=>{ if(auth.currentUser){ tavEscucharEmpresas().catch(()=>{}); tavEscucharPedidos().catch(()=>{}); } }, 4500);
+
+// ═══════════════════════════════════════════════════════
+//  SALA — reservas de mesa para la noche (página prenota.html)
+//  · reservas_dia/<fecha>: lo público. r = { <llave>: {h,p,d,ms} }, más
+//    cerrado (día cerrado) y bloq (mesas bloqueadas: {M2:true,...}).
+//    Ningún nombre ni teléfono: lo lee la página del cliente.
+//  · reservas_privado/<llave>: ref P-0001, nombre, teléfono, nota, estado.
+//    Solo con sesión. Estados: confermata, arrivata, non_presentato, annullata.
+//    Si la llave ya no está en reservas_dia y el estado sigue confermata,
+//    la anuló el cliente desde su link.
+//  · La mesa NO se guarda: se calcula con mesasAsignar(), el mismo código que
+//    usa prenota.html. Cada reserva nueva puede reacomodar las del día.
+//  · Nada de esto toca pedidos, stock ni caja.
+// ═══════════════════════════════════════════════════════
+/* ═══ MESAS: asignación ═══
+   Unidades: M2 (2), M3 (3), A y B (las dos mitades de la mesa larga de 6).
+   El cliente nunca elige mesa: cada vez que entra una reserva se vuelven a
+   acomodar TODAS las del día. Si existe alguna forma de que entren, se acepta.
+   1–2 personas: M2, M3, A o B · 3: M3, A o B · 4–6: A+B · 7–9: A+B+M3 (solo panel) */
+const MESAS_UNIDADES = ['M2','M3','A','B'];
+function mesasOpciones(p){
+  if(p<=2) return [['M2'],['M3'],['A'],['B']];
+  if(p===3) return [['M3'],['A'],['B']];
+  if(p<=6) return [['A','B']];
+  if(p<=9) return [['A','B','M3']];
+  return [];
+}
+function mesasMin(h){ const x=String(h||'').split(':'); return (parseInt(x[0],10)||0)*60+(parseInt(x[1],10)||0); }
+// reservas: [{k,h,p,d}] · bloq: {M2:true,...}
+// Devuelve { ok, asig:{k:[unidades]}, sinMesa:[k] }
+function mesasAsignar(reservas, bloq){
+  bloq = bloq || {};
+  const lista = reservas.map(r=>({ k:r.k, s:mesasMin(r.h), e:mesasMin(r.h)+(r.d||60), p:r.p }))
+    .sort((a,b)=> a.s-b.s || b.p-a.p || (a.k<b.k?-1:a.k>b.k?1:0));
+  const ocup = { M2:[], M3:[], A:[], B:[] };
+  const libre = (u,s,e) => !bloq[u] && ocup[u].every(([s2,e2]) => !(s<e2 && s2<e));
+  const asig = {};
+  let nodos = 0;
+  function bt(i){
+    if(i===lista.length) return true;
+    if(++nodos > 200000) return false;          // tope de seguridad: ante la duda, no entra
+    const r = lista[i];
+    for(const op of mesasOpciones(r.p)){
+      if(op.every(u=>libre(u,r.s,r.e))){
+        op.forEach(u=>ocup[u].push([r.s,r.e])); asig[r.k]=op;
+        if(bt(i+1)) return true;
+        op.forEach(u=>ocup[u].pop()); delete asig[r.k];
+      }
+    }
+    return false;
+  }
+  if(bt(0)) return { ok:true, asig, sinMesa:[] };
+  // No entran todas (solo puede pasar con reservas forzadas desde el panel):
+  // se acomodan las que se pueda, en orden, y el resto queda "sin mesa".
+  const o2 = { M2:[], M3:[], A:[], B:[] }, a2 = {}, sin = [];
+  const libre2 = (u,s,e) => !bloq[u] && o2[u].every(([s2,e2]) => !(s<e2 && s2<e));
+  lista.forEach(r=>{
+    const op = mesasOpciones(r.p).find(op=>op.every(u=>libre2(u,r.s,r.e)));
+    if(op){ op.forEach(u=>o2[u].push([r.s,r.e])); a2[r.k]=op; } else sin.push(r.k);
+  });
+  return { ok:false, asig:a2, sinMesa:sin };
+}
+
+const SALA_DEF = {
+  activo: true, durMin: 60, pasoMin: 30, inicio: '19:00',
+  cierre: { '1':'20:00', '2':'20:00', '3':'21:00', '4':'21:00', '5':'22:00', '6':'22:00' },
+  diasAdelante: 7, corte: '18:30', maxOnline: 6, tolerancia: 15
+};
+const SALA_MESA = { M2:'MESA 2', M3:'MESA 3', A:'MESA 6 · A', B:'MESA 6 · B' };
+const SALA_DIAS = ['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
+let salaCfg = { ...SALA_DEF };
+let salaDias = {}, salaPriv = {};          // de hoy en adelante (escucha en vivo)
+let salaPasado = {};                       // días anteriores, leídos a pedido
+let salaFecha = null, salaForm = null;
+let salaListo = null, salaLlavesPrev = null;
+
+const salaMinAHora = m => String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+async function salaSha(txt){
+  const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(txt));
+  return Array.from(new Uint8Array(h), b=>b.toString(16).padStart(2,'0')).join('');
+}
+function salaRand(){ const a=new Uint8Array(16); crypto.getRandomValues(a); return Array.from(a,b=>b.toString(16).padStart(2,'0')).join(''); }
+function salaLink(){ return new URL('prenota.html', location.href).href.split('?')[0]; }
+function salaFechaMas(n){ const d=new Date(); d.setHours(12,0,0,0); d.setDate(d.getDate()+n); return cocFechaStr(d); }
+function salaHorarios(fecha){
+  const dow = String(new Date(fecha+'T12:00:00').getDay());
+  const c = salaCfg.cierre && salaCfg.cierre[dow];
+  if(!c) return [];
+  const out=[], fin=mesasMin(c)-(salaCfg.durMin||60), paso=Math.max(15, salaCfg.pasoMin||30);
+  for(let m=mesasMin(salaCfg.inicio); m<=fin; m+=paso) out.push(salaMinAHora(m));
+  return out;
+}
+function salaDia(f){ return (f>=cocHoy() ? salaDias[f] : (salaPasado[f]&&salaPasado[f].dia)) || {}; }
+function salaPrivDe(f){
+  if(f>=cocHoy()) return Object.values(salaPriv).filter(p=>p.fecha===f);
+  return (salaPasado[f] && salaPasado[f].priv) || [];
+}
+// Todas las reservas de un día, activas y no, con su mesa calculada
+function salaReservas(f){
+  const D = salaDia(f), r = D.r || {};
+  const asg = mesasAsignar(Object.entries(r).map(([k,v])=>({ k, h:v.h, p:v.p, d:v.d||60 })), D.bloq);
+  const priv = {}; salaPrivDe(f).forEach(p=>{ priv[p.id]=p; });
+  const activas = Object.entries(r).map(([k,v])=>({ k, ...v, d:v.d||60, priv:priv[k]||null,
+    mesa: asg.asig[k]||null, sinMesa: asg.sinMesa.includes(k), activa:true }));
+  const otras = Object.values(priv).filter(p=>!r[p.id]).map(p=>({ k:p.id, h:p.h, p:p.p, d:p.d||60, ms:p.creadoMs,
+    priv:p, mesa:null, activa:false }));
+  const ord = (a,b)=> a.h.localeCompare(b.h) || (a.ms||0)-(b.ms||0);
+  return { activas: activas.sort(ord), otras: otras.sort(ord), ok: asg.ok, D };
+}
+function salaEstado(x){
+  const e = x.priv ? x.priv.estado : 'confermata';
+  if(!x.activa){
+    if(e==='non_presentato') return { cls:'rech', chip:'<span class="del-chip rech">✕ No vino</span>' };
+    if(e==='annullata') return { cls:'rech', chip:'<span class="del-chip rech">✕ Cancelada por vos</span>' };
+    return { cls:'rech', chip:'<span class="del-chip rech">✕ Anulada por el cliente</span>' };
+  }
+  if(e==='arrivata') return { cls:'pagado', chip:'<span class="del-chip ok">✓ Llegó</span>' };
+  return { cls:'', chip:'<span class="del-chip franja">Confirmada</span>' };
+}
+
+// ── ESCUCHAS (una vez por sesión; de hoy en adelante) ──
+function salaEscuchar(){
+  if(salaListo) return salaListo;
+  const hoy = cocHoy();
+  salaListo = new Promise(resolve=>{
+    let faltan = 3;
+    const listo = (()=>{ const hecho={}; return id=>{ if(!hecho[id]){ hecho[id]=true; if(--faltan===0) resolve(); } }; })();
+    onSnapshot(doc(db,'config','prenota'), sn=>{
+      salaCfg = { ...SALA_DEF, ...(sn.exists()?sn.data():{}) };
+      salaRefrescar(); listo('cfg');
+    }, err=>{ console.error('config/prenota', err); listo('cfg'); });
+    onSnapshot(query(collection(db,'reservas_dia'), where('fecha','>=',hoy)), snap=>{
+      const nuevo = {};
+      snap.docs.forEach(d=>{ nuevo[d.id] = d.data(); });
+      salaDias = nuevo;
+      // Sonido cuando entra una reserva nueva mientras el panel está abierto
+      const llaves = new Set();
+      Object.values(nuevo).forEach(D=>Object.keys(D.r||{}).forEach(k=>llaves.add(k)));
+      if(salaLlavesPrev && [...llaves].some(k=>!salaLlavesPrev.has(k))) delSonido();
+      salaLlavesPrev = llaves;
+      salaRefrescar(); listo('dia');
+    }, err=>{
+      console.error('listener reservas_dia', err);
+      const el=document.getElementById('sala-dia');
+      if(el) el.innerHTML='<div class="del-vacio">No se pudieron cargar las reservas.<br>'+tavEsc(err.message)+'</div>';
+      listo('dia');
+    });
+    onSnapshot(query(collection(db,'reservas_privado'), where('fecha','>=',hoy)), snap=>{
+      const nuevo = {};
+      snap.docs.forEach(d=>{ nuevo[d.id] = { id:d.id, ...d.data() }; });
+      salaPriv = nuevo;
+      salaRefrescar(); listo('priv');
+    }, err=>{ console.error('listener reservas_privado', err); listo('priv'); });
+  });
+  return salaListo;
+}
+async function salaInit(){
+  if(!salaFecha) salaFecha = cocHoy();
+  try{ await salaEscuchar(); }catch(e){}
+  try{ localStorage.setItem('donsalo_sala_visto', String(Date.now())); }catch(e){}
+  salaActualizarBadge();
+  salaRender();
+}
+// Número rojo: reservas que entraron desde la última vez que abriste SALA
+function salaActualizarBadge(){
+  let visto = 0; try{ visto = parseInt(localStorage.getItem('donsalo_sala_visto')||'0',10)||0; }catch(e){}
+  const panel = document.getElementById('sala-panel');
+  const abierto = panel && panel.style.display==='block';
+  if(abierto){ visto = Date.now(); try{ localStorage.setItem('donsalo_sala_visto', String(visto)); }catch(e){} }
+  let n = 0;
+  Object.values(salaDias).forEach(D=>Object.values(D.r||{}).forEach(v=>{ if((v.ms||0) > visto) n++; }));
+  const b = document.getElementById('sala-badge');
+  if(b){ b.style.display = n?'inline-block':'none'; b.textContent = n; }
+}
+function salaRefrescar(){
+  salaActualizarBadge();
+  const p=document.getElementById('sala-panel');
+  if(!p || p.style.display!=='block') return;
+  if(salaForm){ salaRenderDia(); salaRenderTop(); return; }   // no se pisa lo que estás escribiendo
+  salaRender();
+}
+
+// ── PANTALLA ──
+function salaRender(){
+  salaRenderTop();
+  salaRenderForm();
+  salaRenderDia();
+}
+function salaRenderTop(){
+  const on = salaCfg.activo!==false;
+  const el = document.getElementById('sala-online');
+  if(el) el.innerHTML = `<span style="font-weight:700;letter-spacing:1px;">${on?'🟢 RESERVAS ONLINE ABIERTAS':'🔴 RESERVAS ONLINE CERRADAS'}</span>
+    <span style="color:#999;">Mesa ${salaCfg.durMin||60} min · cada ${salaCfg.pasoMin||30} min desde ${tavEsc(salaCfg.inicio)} · hasta ${salaCfg.diasAdelante||7} días · mismo día hasta ${tavEsc(salaCfg.corte)}</span>
+    <button class="del-btn ${on?'no':'ok'}" style="margin-left:auto;" onclick="salaOnline(${on?'false':'true'})">${on?'Cerrar reservas online':'Abrir reservas online'}</button>`;
+  // Días: hoy y los que se pueden reservar
+  const chips = [];
+  const n = Math.max(7, salaCfg.diasAdelante||7);
+  for(let i=0;i<=n;i++){
+    const f = salaFechaMas(i), D = salaDias[f]||{}, d = new Date(f+'T12:00:00');
+    const abierto = !!(salaCfg.cierre && salaCfg.cierre[String(d.getDay())]) && !D.cerrado;
+    const pers = Object.values(D.r||{}).reduce((a,v)=>a+(v.p||0),0);
+    chips.push(`<button class="sala-dia ${f===salaFecha?'sel':''} ${abierto?'':'cerr'}" onclick="salaElegir('${f}')">
+      <small>${i===0?'HOY':SALA_DIAS[d.getDay()].slice(0,3).toUpperCase()}</small><b>${d.getDate()}</b>
+      <small>${!abierto?(D.cerrado?'CERRADO':'SIN TURNO'):(pers?pers+' pers.':'—')}</small></button>`);
+  }
+  const ds = document.getElementById('sala-dias');
+  if(ds) ds.innerHTML = chips.join('') + `<input type="date" class="sala-fecha-in" value="${salaFecha}" onchange="salaElegir(this.value)" title="Otro día">`;
+}
+
+function salaRenderDia(){
+  const el = document.getElementById('sala-dia');
+  if(!el) return;
+  const f = salaFecha;
+  if(f<cocHoy() && !salaPasado[f]){ el.innerHTML='<div class="del-vacio">Cargando…</div>'; salaCargarPasado(f); return; }
+  const R = salaReservas(f), D = R.D;
+  const dow = String(new Date(f+'T12:00:00').getDay());
+  const cierre = salaCfg.cierre && salaCfg.cierre[dow];
+  const pers = R.activas.reduce((a,x)=>a+(x.p||0),0);
+  const llegaron = R.activas.filter(x=>x.priv&&x.priv.estado==='arrivata').reduce((a,x)=>a+(x.p||0),0);
+
+  // Cabecera del día: cerrar día y bloquear mesas
+  let h = `<div class="sala-cab">
+    <div class="del-fecha">${delFechaLegible(f)} ${cierre?`· ${tavEsc(salaCfg.inicio)} a ${tavEsc(cierre)}`:'· sin turno de noche'}</div>
+    <span class="del-chip franja">${R.activas.length} reservas · ${pers} personas${llegaron?` · llegaron ${llegaron}`:''}</span>
+    ${f>=cocHoy() ? `<button class="del-btn ${D.cerrado?'ok':'no'}" style="margin-left:auto;" onclick="salaCerrarDia(${D.cerrado?'false':'true'})">${D.cerrado?'✅ Abrir este día':'🚫 Cerrar este día'}</button>` : ''}
+  </div>`;
+  if(D.cerrado) h += `<div class="sala-aviso">Día cerrado: la página no acepta reservas para este día.${R.activas.length?' Las reservas que ya estaban siguen en pie: avisales si no abrís.':''}</div>`;
+  if(f>=cocHoy()) h += `<div class="sala-bloq"><span class="del-c-lbl" style="margin:0 6px 0 0;">Mesas</span>${['M2','M3','A','B'].map(u=>
+      `<button class="del-btn ${(D.bloq||{})[u]?'no':''}" onclick="salaBloquear('${u}',${(D.bloq||{})[u]?'false':'true'})">${(D.bloq||{})[u]?'🔒 ':''}${SALA_MESA[u]}</button>`).join('')}
+      <span class="sala-nota">Tocá una mesa para bloquearla este día</span></div>`;
+  if(!R.ok) h += `<div class="sala-aviso">⚠️ Hay reservas que no entran en las mesas (marcadas SIN MESA). Pasa solo con reservas forzadas o mesas bloqueadas: revisalas.</div>`;
+
+  // Grilla: filas = mesas, columnas = cuartos de hora
+  const ini = Math.min(mesasMin(salaCfg.inicio), ...R.activas.map(x=>mesasMin(x.h)));
+  const fin = Math.max(cierre?mesasMin(cierre):mesasMin(salaCfg.inicio)+60, ...R.activas.map(x=>mesasMin(x.h)+x.d));
+  const N = Math.max(1, Math.ceil((fin-ini)/15));
+  const fila = { M2:2, M3:3, A:4, B:5 };
+  let g = `<div class="sala-grid" style="grid-template-columns:86px repeat(${N}, minmax(24px,1fr));">`;
+  for(let c=0;c<N;c+=2) g += `<div class="sala-hh" style="grid-row:1;grid-column:${c+2} / span ${Math.min(2,N-c)};">${salaMinAHora(ini+c*15)}</div>`;
+  ['M2','M3','A','B'].forEach(u=>{
+    g += `<div class="sala-u ${(D.bloq||{})[u]?'bloq':''}" style="grid-row:${fila[u]};grid-column:1;">${SALA_MESA[u]}</div>`;
+    for(let c=0;c<N;c++) g += `<div class="sala-celda ${c%2?'':'par'}" style="grid-row:${fila[u]};grid-column:${c+2};"></div>`;
+  });
+  R.activas.forEach(x=>{
+    if(!x.mesa) return;
+    const filas = x.mesa.map(u=>fila[u]);
+    const c0 = Math.round((mesasMin(x.h)-ini)/15)+2, span = Math.max(1, Math.round(x.d/15));
+    const nom = x.priv ? x.priv.nome : 'SIN DATOS';
+    const est = x.priv && x.priv.estado==='arrivata' ? 'llego' : '';
+    g += `<div class="sala-blk ${est}" style="grid-row:${Math.min(...filas)} / ${Math.max(...filas)+1};grid-column:${c0} / span ${span};"
+      title="${x.h} · ${x.p} pers. · ${tavEsc(nom)}" onclick="salaIr('${x.k}')">${x.p} · ${tavEsc(nom)}</div>`;
+  });
+  g += '</div>';
+  h += g;
+
+  // Lista
+  h += `<div class="del-seccion">Reservas</div>`;
+  if(!R.activas.length) h += `<div class="del-vacio">Sin reservas para este día.</div>`;
+  h += R.activas.map(x=>salaTarjeta(x, f)).join('');
+  if(R.otras.length){
+    h += `<div class="del-seccion">Anuladas y no vinieron</div>` + R.otras.map(x=>salaTarjeta(x, f)).join('');
+  }
+  el.innerHTML = h;
+}
+function salaTarjeta(x, f){
+  const p = x.priv || {};
+  const E = salaEstado(x);
+  const mesa = x.activa ? (x.sinMesa ? '<span class="tav-alerta">SIN MESA</span>' : (x.mesa||[]).map(u=>`<span class="del-chip franja">${SALA_MESA[u]}</span>`).join(' ')) : '';
+  const futuro = f>=cocHoy();
+  const tel = p.tel ? `<a href="https://wa.me/${tavTelWa(p.tel)}" target="_blank" rel="noopener">${tavEsc(p.tel)}</a>` : '—';
+  let acc = '';
+  if(x.activa && futuro && x.priv){
+    if(p.estado==='arrivata') acc += `<button class="del-btn" onclick="salaEstadoPriv('${x.k}','confermata')">↩ No llegó todavía</button>`;
+    else acc += `<button class="del-btn ok" onclick="salaEstadoPriv('${x.k}','arrivata')">✓ Llegó</button>`;
+    acc += `<button class="del-btn est" onclick="salaAbrirEditar('${x.k}')">✏️ Cambiar</button>`;
+    acc += `<button class="del-btn no" onclick="salaQuitar('${x.k}','non_presentato')">✕ No vino</button>`;
+    acc += `<button class="del-btn no" onclick="salaQuitar('${x.k}','annullata')">🗑 Cancelar</button>`;
+    if(p.tel) acc += `<button class="del-btn" onclick="salaWhatsapp('${x.k}')">💬 WhatsApp</button>`;
+  } else if(x.activa && futuro){
+    acc += `<button class="del-btn no" onclick="salaQuitar('${x.k}','annullata')">🗑 Cancelar</button>`;
+  } else if(!x.activa && futuro && x.priv){
+    acc += `<button class="del-btn" onclick="salaRestaurar('${x.k}')">↩ Restaurar</button>`;
+  }
+  return `<div class="del-ped ${E.cls}" id="sala-r-${x.k.slice(0,12)}">
+    <div class="del-ped-cab"><span class="del-cod">${x.h}</span><span class="del-cod">${x.p} ${x.p===1?'persona':'personas'}</span>${E.chip}${mesa}
+      <span style="margin-left:auto;font-size:11px;color:#999;">${tavEsc(p.ref||'')}${p.origen==='panel'?' · cargada por vos':p.origen==='web'?' · web':''}</span></div>
+    <div class="del-dato"><b>${tavEsc(p.nome||'SIN DATOS')}</b> · ${tel}${p.nota?`<br>📝 ${tavEsc(p.nota)}`:''}</div>
+    ${acc?`<div class="del-acciones">${acc}</div>`:''}
+  </div>`;
+}
+window.salaIr = function(k){
+  const e = document.getElementById('sala-r-'+k.slice(0,12));
+  if(e){ e.scrollIntoView({behavior:'smooth', block:'center'}); e.style.outline='2px solid #C1502E'; setTimeout(()=>{ e.style.outline=''; }, 1500); }
+};
+async function salaCargarPasado(f){
+  try{
+    const [sd, sp] = await Promise.all([ getDoc(doc(db,'reservas_dia',f)),
+      getDocs(query(collection(db,'reservas_privado'), where('fecha','==',f))) ]);
+    salaPasado[f] = { dia: sd.exists()?sd.data():{}, priv: sp.docs.map(d=>({ id:d.id, ...d.data() })) };
+  }catch(e){ console.error('sala pasado', e); salaPasado[f] = { dia:{}, priv:[] }; alert('No se pudo leer ese día: '+e.message); }
+  if(salaFecha===f) salaRenderDia();
+}
+window.salaElegir = function(f){
+  if(!f) return;
+  salaFecha = f; salaForm = null;
+  salaRender();
+};
+
+// ── CONFIGURACIÓN Y CIERRES ──
+window.salaOnline = async function(on){
+  if(!on && !confirm('¿Cerrar las reservas online?\n\nLa página va a decir que escriban por WhatsApp. Las reservas que ya están no cambian.')) return;
+  try{ await setDoc(doc(db,'config','prenota'), { ...salaCfg, activo:on }); }
+  catch(e){ alert('Error: '+e.message); }
+};
+window.salaCerrarDia = async function(cerrar){
+  const f = salaFecha, R = salaReservas(f);
+  if(cerrar && !confirm(`¿Cerrar ${delFechaLegible(f)}?\n\nLa página deja de aceptar reservas para ese día.`+(R.activas.length?`\n\nYa hay ${R.activas.length} reservas: NO se cancelan solas, tenés que avisarles.`:''))) return;
+  try{ await setDoc(doc(db,'reservas_dia',f), { fecha:f, cerrado:cerrar }, { merge:true }); }
+  catch(e){ alert('Error: '+e.message); }
+};
+window.salaBloquear = async function(u, bloquear){
+  const f = salaFecha, D = salaDia(f);
+  const bloq = { ...(D.bloq||{}), [u]:bloquear };
+  if(bloquear){
+    const lista = Object.entries(D.r||{}).map(([k,v])=>({ k, h:v.h, p:v.p, d:v.d||60 }));
+    if(lista.length && !mesasAsignar(lista, bloq).ok && !confirm(`Con ${SALA_MESA[u]} bloqueada no entran todas las reservas que ya hay.\n\n¿Bloquearla igual? Las que no entren van a quedar SIN MESA.`)) return;
+  }
+  try{ await setDoc(doc(db,'reservas_dia',f), { fecha:f, bloq }, { merge:true }); }
+  catch(e){ alert('Error: '+e.message); }
+};
+window.salaAbrirConfig = function(){ salaForm = { modo:'config' }; salaRenderForm(); };
+window.salaCerrarForm = function(){ salaForm = null; salaRender(); };
+window.salaGuardarConfig = async function(){
+  const v = id => document.getElementById(id).value.trim();
+  const num = (id,min,max) => { const n=parseInt(v(id),10); return (n>=min && n<=max) ? n : null; };
+  const hora = id => /^\d{2}:\d{2}$/.test(v(id)) ? v(id) : null;
+  const cfg = { activo: salaCfg.activo!==false, maxOnline: 6,
+    durMin: num('sala-c-dur',30,180), pasoMin: num('sala-c-paso',15,60), inicio: hora('sala-c-ini'),
+    diasAdelante: num('sala-c-dias',0,60), corte: hora('sala-c-corte'), tolerancia: num('sala-c-tol',0,60), cierre:{} };
+  for(let d=0; d<7; d++){ const c=v('sala-c-cierre-'+d); if(c){ if(!/^\d{2}:\d{2}$/.test(c)){ alert('Hora de cierre inválida: '+SALA_DIAS[d]); return; } cfg.cierre[String(d)]=c; } }
+  const malos = ['durMin','pasoMin','inicio','diasAdelante','corte','tolerancia'].filter(k=>cfg[k]===null);
+  if(malos.length){ alert('Revisá estos valores: '+malos.join(', ')); return; }
+  try{ await setDoc(doc(db,'config','prenota'), cfg); salaForm=null; salaRender(); }
+  catch(e){ alert('Error: '+e.message); }
+};
+
+// ── RESERVA CARGADA POR VOS (teléfono, WhatsApp, grupos de 7 a 9) ──
+window.salaAbrirManual = function(){
+  salaForm = { modo:'nueva', fecha: salaFecha>=cocHoy()?salaFecha:cocHoy() };
+  salaRenderForm();
+};
+window.salaAbrirEditar = function(k){
+  const x = salaReservas(salaFecha).activas.find(r=>r.k===k);
+  if(!x) return;
+  salaForm = { modo:'editar', k, fecha:salaFecha, h:x.h, p:x.p, nome:(x.priv||{}).nome||'', tel:(x.priv||{}).tel||'', nota:(x.priv||{}).nota||'' };
+  salaRenderForm();
+  window.scrollTo({ top: 0, behavior:'smooth' });
+};
+function salaRenderForm(){
+  const el = document.getElementById('sala-form');
+  if(!el) return;
+  if(!salaForm){ el.innerHTML=''; return; }
+  if(salaForm.modo==='config'){
+    const c = salaCfg;
+    el.innerHTML = `<div class="del-edit sala-form">
+      <label>Duración</label><div><input id="sala-c-dur" type="number" min="30" max="180" step="5" value="${c.durMin||60}" style="width:90px;"> minutos que una reserva ocupa la mesa (incluye prepararla)</div>
+      <label>Cada</label><div><input id="sala-c-paso" type="number" min="15" max="60" step="15" value="${c.pasoMin||30}" style="width:90px;"> minutos se ofrece un horario</div>
+      <label>Desde</label><div><input id="sala-c-ini" type="time" value="${tavEsc(c.inicio||'19:00')}" style="width:120px;"> primer horario</div>
+      ${[1,2,3,4,5,6,0].map(d=>`<label>${SALA_DIAS[d]}</label><div><input id="sala-c-cierre-${d}" type="time" value="${tavEsc((c.cierre||{})[String(d)]||'')}" style="width:120px;"> cierre ${d===0?'(vacío = cerrado)':''}</div>`).join('')}
+      <label>Días</label><div><input id="sala-c-dias" type="number" min="0" max="60" value="${c.diasAdelante??7}" style="width:90px;"> días después de hoy se puede reservar</div>
+      <label>Mismo día</label><div><input id="sala-c-corte" type="time" value="${tavEsc(c.corte||'18:30')}" style="width:120px;"> hasta esta hora se reserva para hoy</div>
+      <label>Tolerancia</label><div><input id="sala-c-tol" type="number" min="0" max="60" value="${c.tolerancia??15}" style="width:90px;"> minutos (es lo que lee el cliente)</div>
+      <div class="sala-nota" style="grid-column:1/-1;">El último horario es el cierre menos la duración. Con cierre 20:00 y 60 minutos, el último es 19:00. Si cambiás la duración, las reservas que ya existen mantienen la suya.</div>
+      <div class="del-acciones"><button class="del-btn ok" onclick="salaGuardarConfig()">Guardar</button><button class="del-btn" onclick="salaCerrarForm()">Cancelar</button></div>
+    </div>`;
+    return;
+  }
+  const F = salaForm, ed = F.modo==='editar';
+  const hs = salaHorarios(F.fecha);
+  el.innerHTML = `<div class="del-edit sala-form">
+    <div class="del-fecha" style="grid-column:1/-1;">${ed?'Cambiar reserva':'Nueva reserva'}</div>
+    <label>Día</label><input id="sala-m-fecha" type="date" value="${F.fecha}" ${ed?'disabled':''} onchange="salaFormFecha(this.value)">
+    <label>Hora</label><div><input id="sala-m-hora" type="time" step="900" list="sala-m-horas" value="${tavEsc(F.h||hs[0]||'19:00')}" style="width:120px;" oninput="salaFormCheck()">
+      <datalist id="sala-m-horas">${hs.map(h=>`<option value="${h}">`).join('')}</datalist> <span class="sala-nota">${hs.length?'Horarios del día: '+hs.join(', '):'Ese día no tiene turno de noche'}</span></div>
+    <label>Personas</label><select id="sala-m-pers" onchange="salaFormCheck()">${[1,2,3,4,5,6,7,8,9].map(n=>`<option value="${n}" ${(F.p||2)===n?'selected':''}>${n}${n>=7?' (mesa 6 + mesa 3)':''}</option>`).join('')}</select>
+    <label>Nombre</label><input id="sala-m-nome" value="${tavEsc(F.nome||'')}" maxlength="60">
+    <label>Teléfono</label><input id="sala-m-tel" value="${tavEsc(F.tel||'')}" maxlength="20" inputmode="tel">
+    <label>Nota</label><input id="sala-m-nota" value="${tavEsc(F.nota||'')}" maxlength="140">
+    <div id="sala-m-check" style="grid-column:1/-1;font-size:12px;"></div>
+    <div class="del-acciones"><button class="del-btn ok" onclick="salaGuardarManual()">Guardar</button><button class="del-btn" onclick="salaCerrarForm()">Cancelar</button></div>
+  </div>`;
+  salaFormCheck();
+}
+window.salaFormFecha = function(f){
+  salaForm.fecha = f;
+  if(f<cocHoy() && !salaPasado[f]) salaCargarPasado(f);
+  salaForm.h = document.getElementById('sala-m-hora').value;
+  salaForm.p = parseInt(document.getElementById('sala-m-pers').value,10);
+  ['nome','tel','nota'].forEach(c=>{ salaForm[c]=document.getElementById('sala-m-'+c).value; });
+  salaRenderForm();
+};
+// ¿Entra? Se calcula con las reservas del día menos la que se está cambiando
+function salaEntra(f, h, p, sinK){
+  const D = salaDia(f);
+  const lista = Object.entries(D.r||{}).filter(([k])=>k!==sinK).map(([k,v])=>({ k, h:v.h, p:v.p, d:v.d||60 }));
+  const d = (sinK && (D.r||{})[sinK] && D.r[sinK].d) || salaCfg.durMin || 60;
+  return mesasAsignar([...lista, { k:'__nueva', h, p, d }], D.bloq);
+}
+window.salaFormCheck = function(){
+  const el = document.getElementById('sala-m-check'); if(!el || !salaForm) return;
+  const f = document.getElementById('sala-m-fecha').value;
+  const h = document.getElementById('sala-m-hora').value;
+  const p = parseInt(document.getElementById('sala-m-pers').value,10);
+  if(!f || !/^\d{2}:\d{2}$/.test(h)){ el.innerHTML=''; return; }
+  const a = salaEntra(f, h, p, salaForm.k);
+  el.innerHTML = a.ok
+    ? `<span style="color:#065f46;font-weight:700;">✓ Entra: ${(a.asig.__nueva||[]).map(u=>SALA_MESA[u]).join(' + ')}</span>`
+    : `<span style="color:#991b1b;font-weight:700;">✕ No entra a esa hora con las reservas que ya hay. Si guardás igual, queda SIN MESA.</span>`;
+};
+window.salaGuardarManual = async function(){
+  const F = salaForm, ed = F.modo==='editar';
+  const f = document.getElementById('sala-m-fecha').value;
+  const h = document.getElementById('sala-m-hora').value;
+  const p = parseInt(document.getElementById('sala-m-pers').value,10);
+  const nome = document.getElementById('sala-m-nome').value.trim().toUpperCase().slice(0,60);
+  const tel = document.getElementById('sala-m-tel').value.replace(/[\s.\-\/]/g,'').slice(0,20);
+  const nota = document.getElementById('sala-m-nota').value.trim().toUpperCase().slice(0,140);
+  if(!f || !/^\d{2}:\d{2}$/.test(h)){ alert('Falta el día o la hora.'); return; }
+  if(!nome){ alert('Falta el nombre.'); return; }
+  if(!(p>=1 && p<=9)){ alert('Personas: de 1 a 9.'); return; }
+  let forzar = false;
+  if(!salaEntra(f, h, p, ed?F.k:null).ok){
+    if(!confirm('No entra a esa hora con las reservas que ya hay.\n\n¿Guardar igual? Va a quedar SIN MESA hasta que muevas otra.')) return;
+    forzar = true;
+  }
+  const refDia = doc(db,'reservas_dia',f);
+  try{
+    if(ed){
+      const k = F.k;
+      await runTransaction(db, async tx=>{
+        const sd = await tx.get(refDia);
+        const D = sd.exists()?sd.data():{};
+        const r = { ...(D.r||{}) };
+        if(!r[k]) throw new Error('La reserva ya no está (¿la anuló el cliente?).');
+        r[k] = { ...r[k], h, p };
+        if(!forzar){
+          const lista = Object.entries(r).map(([kk,v])=>({ k:kk, h:v.h, p:v.p, d:v.d||60 }));
+          if(!mesasAsignar(lista, D.bloq).ok) throw new Error('Mientras cambiabas entró otra reserva y ya no entra. Probá de nuevo.');
+        }
+        tx.set(refDia, { ...D, fecha:f, r });
+      });
+      await setDoc(doc(db,'reservas_privado',k), { h, p, nome, tel, nota, editadoMs:Date.now() }, { merge:true });
+    } else {
+      const secret = salaRand(), k = await salaSha(secret), d = salaCfg.durMin||60, ahora = Date.now();
+      await runTransaction(db, async tx=>{
+        const refCont = doc(db,'config','contadorPrenota');
+        const sc = await tx.get(refCont), sd = await tx.get(refDia);
+        const D = sd.exists()?sd.data():{};
+        const r = { ...(D.r||{}), [k]:{ h, p, d, ms:ahora } };
+        if(!forzar){
+          const lista = Object.entries(r).map(([kk,v])=>({ k:kk, h:v.h, p:v.p, d:v.d||60 }));
+          if(!mesasAsignar(lista, D.bloq).ok) throw new Error('Mientras cargabas entró otra reserva y ya no entra. Probá de nuevo.');
+        }
+        const n = (sc.exists()?(sc.data().n||0):0)+1;
+        tx.set(refCont, { n });
+        tx.set(refDia, { ...D, fecha:f, r });
+        tx.set(doc(db,'reservas_privado',k), { ref:'P-'+String(n).padStart(4,'0'), fecha:f, h, p, d, nome, tel, nota,
+          estado:'confermata', origen:'panel', secret, creadoMs:ahora });
+      });
+      salaFecha = f;
+    }
+    salaForm = null; salaRender();
+  }catch(e){ console.error(e); alert('No se guardó: '+e.message); }
+};
+
+// ── LLEGÓ / NO VINO / CANCELAR / RESTAURAR ──
+window.salaEstadoPriv = async function(k, estado){
+  try{ await setDoc(doc(db,'reservas_privado',k), { estado, [estado==='arrivata'?'llegoMs':'editadoMs']:Date.now() }, { merge:true }); }
+  catch(e){ alert('Error: '+e.message); }
+};
+// Saca la reserva del día (la mesa queda libre) y guarda por qué
+window.salaQuitar = async function(k, estado){
+  const f = salaFecha, x = salaReservas(f).activas.find(r=>r.k===k);
+  if(!x) return;
+  const nom = (x.priv||{}).nome||'';
+  const txt = estado==='non_presentato' ? `¿Marcar que NO VINO ${nom} (${x.h}, ${x.p} pers.)?\n\nLa mesa queda libre.` : `¿Cancelar la reserva de ${nom} (${x.h}, ${x.p} pers.)?\n\nLa mesa queda libre. Avisale al cliente.`;
+  if(!confirm(txt)) return;
+  try{
+    const refDia = doc(db,'reservas_dia',f);
+    await runTransaction(db, async tx=>{
+      const sd = await tx.get(refDia); if(!sd.exists()) return;
+      const D = sd.data(), r = { ...(D.r||{}) };
+      if(!r[k]) return;
+      delete r[k];
+      tx.set(refDia, { ...D, r });
+    });
+    if(x.priv) await setDoc(doc(db,'reservas_privado',k), { estado, editadoMs:Date.now() }, { merge:true });
+  }catch(e){ alert('Error: '+e.message); }
+};
+window.salaRestaurar = async function(k){
+  const f = salaFecha, x = salaReservas(f).otras.find(r=>r.k===k);
+  if(!x || !x.priv) return;
+  const P = x.priv;
+  let forzar = false;
+  if(!salaEntra(f, P.h, P.p, null).ok){
+    if(!confirm('Esa reserva ya no entra (el lugar se ocupó).\n\n¿Restaurarla igual? Va a quedar SIN MESA.')) return;
+    forzar = true;
+  } else if(!confirm(`¿Volver a activar la reserva de ${P.nome} (${P.h}, ${P.p} pers.)?`)) return;
+  try{
+    const refDia = doc(db,'reservas_dia',f);
+    await runTransaction(db, async tx=>{
+      const sd = await tx.get(refDia);
+      const D = sd.exists()?sd.data():{};
+      const r = { ...(D.r||{}), [k]:{ h:P.h, p:P.p, d:P.d||60, ms:P.creadoMs||Date.now() } };
+      if(!forzar && !mesasAsignar(Object.entries(r).map(([kk,v])=>({ k:kk, h:v.h, p:v.p, d:v.d||60 })), D.bloq).ok)
+        throw new Error('Ya no entra. Probá de nuevo.');
+      tx.set(refDia, { ...D, fecha:f, r });
+    });
+    await setDoc(doc(db,'reservas_privado',k), { estado:'confermata', editadoMs:Date.now() }, { merge:true });
+  }catch(e){ alert('Error: '+e.message); }
+};
+window.salaWhatsapp = function(k){
+  const x = salaReservas(salaFecha).activas.find(r=>r.k===k);
+  if(!x || !x.priv || !x.priv.tel) return;
+  const P = x.priv, d = new Date(salaFecha+'T12:00:00');
+  const giorni = ['domenica','lunedì','martedì','mercoledì','giovedì','venerdì','sabato'];
+  let msg = `Ciao ${P.nome}! Ti confermiamo il tavolo da Don Salo ${giorni[d.getDay()]} ${d.getDate()}/${d.getMonth()+1} alle ${x.h}, ${x.p===1?'1 persona':x.p+' persone'}. Ti aspettiamo!`;
+  if(P.secret) msg += `\nPer vedere o annullare la prenotazione: ${salaLink()}?p=${salaFecha}.${P.secret}`;
+  window.open('https://wa.me/'+tavTelWa(P.tel)+'?text='+encodeURIComponent(msg), '_blank');
+};
+window.salaCopiarLink = async function(){
+  const l = salaLink();
+  try{ await navigator.clipboard.writeText(l); alert('Link copiado:\n'+l); }
+  catch(e){ prompt('Copiá el link:', l); }
+};
+
 
 // ── RECHAZAR ──
 // El pago no llegó. Se libera el lugar de la franja para otro cliente.
