@@ -4782,7 +4782,8 @@ const SALA_DEF = {
   cierre: { '1':'20:00', '2':'20:00', '3':'21:00', '4':'21:00', '5':'22:00', '6':'22:00' },
   diasAdelante: 7, corte: '18:30', maxOnline: 6, tolerancia: 15
 };
-const SALA_MESA = { M2:'MESA 2', M3:'MESA 3', A:'MESA 6 · A', B:'MESA 6 · B' };
+// A y B: las dos mitades de la mesa larga de 6 (con los adornos en el medio)
+const SALA_MESA = { M2:'MESA 2', M3:'MESA 3', A:'MESA 6 · MITAD 1', B:'MESA 6 · MITAD 2' };
 const SALA_DIAS = ['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
 let salaCfg = { ...SALA_DEF };
 let salaDias = {}, salaPriv = {};          // de hoy en adelante (escucha en vivo)
@@ -4943,7 +4944,7 @@ function salaRenderDia(){
   if(D.cerrado) h += `<div class="sala-aviso">Día cerrado: la página no acepta reservas para este día.${R.activas.length?' Las reservas que ya estaban siguen en pie: avisales si no abrís.':''}</div>`;
   if(f>=cocHoy()) h += `<div class="sala-bloq"><span class="del-c-lbl" style="margin:0 6px 0 0;">Mesas</span>${['M2','M3','A','B'].map(u=>
       `<button class="del-btn ${(D.bloq||{})[u]?'no':''}" onclick="salaBloquear('${u}',${(D.bloq||{})[u]?'false':'true'})">${(D.bloq||{})[u]?'🔒 ':''}${SALA_MESA[u]}</button>`).join('')}
-      <span class="sala-nota">Tocá una mesa para bloquearla este día</span></div>`;
+      <span class="sala-nota">Tocá una mesa para bloquearla este día. La mesa de 6 se parte en dos mitades de 3 para grupos chicos.</span></div>`;
   if(!R.ok) h += `<div class="sala-aviso">⚠️ Hay reservas que no entran en las mesas (marcadas SIN MESA). Pasa solo con reservas forzadas o mesas bloqueadas: revisalas.</div>`;
 
   // Grilla: filas = mesas, columnas = cuartos de hora
@@ -4951,7 +4952,7 @@ function salaRenderDia(){
   const fin = Math.max(cierre?mesasMin(cierre):mesasMin(salaCfg.inicio)+60, ...R.activas.map(x=>mesasMin(x.h)+x.d));
   const N = Math.max(1, Math.ceil((fin-ini)/15));
   const fila = { M2:2, M3:3, A:4, B:5 };
-  let g = `<div class="sala-grid" style="grid-template-columns:86px repeat(${N}, minmax(24px,1fr));">`;
+  let g = `<div class="sala-grid" style="grid-template-columns:118px repeat(${N}, minmax(24px,1fr));">`;
   for(let c=0;c<N;c+=2) g += `<div class="sala-hh" style="grid-row:1;grid-column:${c+2} / span ${Math.min(2,N-c)};">${salaMinAHora(ini+c*15)}</div>`;
   ['M2','M3','A','B'].forEach(u=>{
     g += `<div class="sala-u ${(D.bloq||{})[u]?'bloq':''}" style="grid-row:${fila[u]};grid-column:1;">${SALA_MESA[u]}</div>`;
