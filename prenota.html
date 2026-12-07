@@ -22,10 +22,10 @@
   html,body{ margin:0; padding:0; background:var(--bg); color:var(--ink); -webkit-font-smoothing:antialiased; }
   .pr{ max-width:480px; margin:0 auto; padding:16px 18px 120px; font-family:var(--font-hk); color:var(--ink); }
   /* Marca como la del Instagram: DON SALO (Merriweather), logo, TORINO (League Spartan verde) */
-  .pr-brand{ text-align:center; margin:14px 0 6px; }
-  .pr-brand .ds{ font-family:'Merriweather', Georgia, serif; font-weight:900; font-size:clamp(34px,10vw,44px); letter-spacing:1px; line-height:1.1; color:#111; }
-  .pr-brand img{ width:150px; height:auto; display:block; margin:8px auto 6px; }
-  .pr-brand .to{ font-family:'League Spartan', system-ui, sans-serif; font-weight:700; font-size:clamp(22px,6.5vw,28px); letter-spacing:1px; color:#1A5437; }
+  .pr-brand{ text-align:center; margin:12px 0 4px; }
+  .pr-brand .ds{ font-family:'Merriweather', Georgia, serif; font-weight:900; font-size:clamp(17px,5vw,22px); letter-spacing:.5px; line-height:1.1; color:#111; }
+  .pr-brand img{ width:75px; height:auto; display:block; margin:5px auto 3px; }
+  .pr-brand .to{ font-family:'League Spartan', system-ui, sans-serif; font-weight:700; font-size:clamp(11px,3.25vw,14px); letter-spacing:.5px; color:#1A5437; }
   .pr h1{ font-family:var(--font-display); font-size:26px; line-height:1.15; margin:18px 0 6px; text-transform:uppercase; }
   .pr h1.hola{ text-align:center; margin-top:34px; }
   .pr .sub{ font-size:13px; color:var(--ink-soft); text-transform:uppercase; margin:0 0 14px; line-height:1.5; }
@@ -362,7 +362,8 @@ function render(){
       <h1 class="hola">UNA CENA FUORI DAL SOLITO</h1>
       <p class="claim">Empanadas argentine, una birra fresca e buona compagnia.</p>
       <p class="claim2">Prenota il tuo posto e fermati da noi a gustare le tue empanadas appena sfornate.</p>
-      <p class="claim2">Scegli giorno, orario e numero di persone. Al tavolo ordini direttamente dal QR.</p>
+      <p class="claim2" style="margin-top:18px">Scegli giorno, orario e numero di persone.</p>
+      <p class="claim2" style="margin-top:14px">Al tavolo ordini direttamente dal QR.</p>
       ${CFG.activo===false ? `<div class="pr-avviso">IN QUESTO MOMENTO LE PRENOTAZIONI ONLINE SONO SOSPESE. SCRIVICI SU WHATSAPP.</div>
         <a class="pr-link" href="${waLink('Ciao Don Salo! Vorrei prenotare un tavolo.')}" target="_blank" rel="noopener">💬 SCRIVICI SU WHATSAPP</a>` : ''}
       ${prossima ? `<div class="pr-card"><div class="pr-lbl">HAI GIÀ UNA PRENOTAZIONE</div>
