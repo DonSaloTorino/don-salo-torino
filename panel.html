@@ -2044,7 +2044,24 @@ const LISTAS_PRECIOS = [
           dueTavola: { label:'Due A Tavola', n:6,  precio:33.00 },
           treTavola: { label:'Tre A Tavola', n:9,  precio:49.50 },
           tavolata:  { label:'Tavolata',     n:12, precio:66.00 }
-        }
+        },
+        // Precios nuevos desde el 07/12/2026 (iguales para consegna y ritiro).
+        // Las bebidas siguen como desde el 04/12. Los combos son precio cerrado.
+        cambios: [
+          { desde:'2026-12-07',
+            sueltas: { classica: 5.75, speciale: 6.00 },
+            combos: {
+              dueTavola: { label:'Due A Tavola', n:6,  precio:33.60 },
+              treTavola: { label:'Tre A Tavola', n:9,  precio:50.40 },
+              tavolata:  { label:'Tavolata',     n:12, precio:67.20 }
+            } }
+        ],
+        // Promoción: 10% sobre el total del carrito si supera €20,00, solo a
+        // domicilio (consegna), del 07/12/2026 al 07/01/2027 inclusive.
+        promos: [
+          { desde:'2026-12-07', hasta:'2027-01-07', pct:0.10, minimo:20.00, soloConsegna:true,
+            label:'−10% sobre el carrito si supera €20,00 (solo consegna)' }
+        ]
       },
       // Just Eat: mismos precios que Deliveroo desde el 10/11/2026.
       // La comisión que se usa para la ganancia está en FINANZAS (config/finanzas):
@@ -2132,9 +2149,38 @@ function listaHoy(){ return listaEnFecha(new Date().toISOString().split('T')[0])
 function platDe(canal, L, fecha){
   const p = (L && L.plataformas && L.plataformas[canal]) || null;
   if(!p) return null;
-  const f = fecha || new Date().toISOString().split('T')[0];
+  const f = fecha || cocFechaStr(new Date());
   if(p.desde && String(f) < p.desde) return null;
-  return p;
+  if(!p.cambios) return p;
+  // Cambios de precio con fecha (sueltas, combos): rige el último que ya empezó
+  let r=p;
+  [...p.cambios].sort((a,b)=>a.desde.localeCompare(b.desde))
+    .forEach(c=>{ if(String(f)>=c.desde) r={...r, ...c}; });
+  return r;
+}
+// Promoción de la plataforma (descuento % sobre el total del carrito) vigente
+// en la fecha. soloConsegna: los pedidos de ritiro no la llevan.
+function platPromoPct(plat, fecha, ritiro, carrito){
+  let pct=0;
+  (plat.promos||[]).forEach(p=>{
+    if(String(fecha)<p.desde || String(fecha)>p.hasta) return;
+    if(p.soloConsegna && ritiro) return;
+    if(!(carrito > (p.minimo||0) + 0.0001)) return;      // "supera" los €20,00
+    pct=Math.max(pct, p.pct);
+  });
+  return pct;
+}
+// Carrito de un pedido de plataforma: precio de lista, descuento y cobrado.
+// Lo que se factura y sobre lo que cobra comisión la plataforma es lo COBRADO.
+function platCarrito(o, plat, f){
+  const n=contarPorTipo(o);
+  const listaEmp=precioPlataforma(n.classicas, n.especiales, combosDePedido(o, plat), plat);
+  let listaBeb=0;
+  (o.items||[]).forEach(i=>{ if(i.tipo==='bebida') listaBeb += (parseInt(i.cantidad)||0)*platPrecioBebida(plat, catBebida(i.nombre), f); });
+  const lista=Math.round((listaEmp+listaBeb)*100)/100;
+  const pct=platPromoPct(plat, f, !!o.ritiro, lista);
+  const desc=Math.round(lista*pct*100)/100;
+  return {listaEmp, listaBeb, lista, pct, desc, cobrado:Math.round((lista-desc)*100)/100};
 }
 // Combos del pedido. Si es un pedido sin combos guardados (cargado antes del
 // cambio), se arma la mayor cantidad posible de combos, de mayor a menor.
@@ -2565,7 +2611,8 @@ function finPedido(o){
   const k=canalKey(o), n=contarPorTipo(o), emp=n.total, f=fechaDePedido(o);
   const ce=costoEmpanadaEn(f);
   const r={k, emp, esVenta:true, fact:0, pEmp:0, pBeb:0, pEnv:0, iva:0, neto:0,
-           comision:0, mercEmp:0, mercBeb:0, rider:0, ganancia:0, interno:0};
+           comision:0, mercEmp:0, mercBeb:0, rider:0, ganancia:0, interno:0,
+           listaPlat:0, descuento:0};
   if(CANALES[k] && CANALES[k].esVenta===false){
     r.esVenta=false;
     if(k==='interno') r.interno = emp*ce;   // la devolución vuelve al proveedor: sin costo
@@ -2593,12 +2640,23 @@ function finPedido(o){
     });
   }
   // Bebidas sueltas: por defecto no suman (decisión de Ra)
-  else if(FIN.bebidasSueltas){
+  else if(!platB && FIN.bebidasSueltas){
     const ex={acqua:0, gassata:0};
     (o.items||[]).forEach(i=>{ if(i.tipo==='bebida'){ const c=catBebida(i.nombre); ex[c==='acqua'?'acqua':'gassata'] += parseInt(i.cantidad)||0; } });
     const sa=Math.max(0, ex.acqua-bp.acqua), sg=Math.max(0, ex.gassata-bp.gassata);
     pBeb += sa*FIN.precioAgua + sg*FIN.precioBebida;
     r.mercBeb += sa*FIN.costoAgua + sg*FIN.costoBebida;
+  }
+  // Promoción de la plataforma (Deliveroo −10% desde el 07/12): se factura lo
+  // COBRADO, no la lista. El descuento se reparte entre empanadas y bebidas en
+  // proporción, para que cada parte lleve su IVA.
+  if(platB){
+    const cc=platCarrito(o, platB, f);
+    r.listaPlat=cc.lista; r.descuento=cc.desc;
+    if(cc.desc>0 && cc.lista>0){
+      const fac=cc.cobrado/cc.lista;
+      r.pEmp*=fac; pBeb*=fac;
+    }
   }
   r.pBeb = pBeb;
   if(CANALES[k] && CANALES[k].propio){
@@ -2615,11 +2673,11 @@ function finPedido(o){
   return r;
 }
 // Suma de pedidos en un acumulador
-function finVacio(){ return {pedidos:0, emp:0, fact:0, iva:0, neto:0, comision:0, mercEmp:0, mercBeb:0, rider:0, ganancia:0, interno:0, empInterno:0}; }
+function finVacio(){ return {pedidos:0, emp:0, fact:0, iva:0, neto:0, comision:0, mercEmp:0, mercBeb:0, rider:0, ganancia:0, interno:0, empInterno:0, descuento:0}; }
 function finSumar(a, f){
   if(f.esVenta){ a.pedidos++; a.emp+=f.emp; }
   else if(f.k==='interno') a.empInterno+=f.emp;
-  ['fact','iva','neto','comision','mercEmp','mercBeb','rider','ganancia','interno'].forEach(c=>a[c]+=f[c]);
+  ['fact','iva','neto','comision','mercEmp','mercBeb','rider','ganancia','interno','descuento'].forEach(c=>a[c]+=(f[c]||0));
   return a;
 }
 // ── Calendario ──
@@ -3146,7 +3204,7 @@ window.setCanal=function(c){
   if(lblPromo) lblPromo.innerHTML = platModal
     ? 'Combos '+CANALES[c].label+' <span style="text-transform:none;letter-spacing:0;color:#bbb;">(copiá el ticket · el resto va suelto)</span>'
     : 'Promos <span style="text-transform:none;letter-spacing:0;color:#bbb;">(se pueden combinar)</span>';
-  comboQ={};
+  comboQ={}; platRitiro=false;
   if(platModal) renderPromos();
   document.getElementById('modal-consumo-row').style.display = conPrecioLocal ? 'flex' : 'none';
   // Aviso de que no factura
@@ -3168,6 +3226,8 @@ window.setCanal=function(c){
 // Se pueden combinar y repetir: 2 DUO, o un DUO más un PRANZO.
 let promoQ={};
 let comboQ={};   // combos de plataforma elegidos en el modal (Deliveroo)
+let platRitiro=false;   // Deliveroo: el cliente retira en el local (no lleva la promo de consegna)
+window.setRitiro=function(v){ platRitiro=!!v; renderPromos(); actualizarContadorModal(); };
 window.chgCombo=function(clave,d){
   comboQ[clave]=Math.max(0,(comboQ[clave]||0)+d);
   if(comboQ[clave]===0) delete comboQ[clave];
@@ -3193,7 +3253,14 @@ function renderPromos(){
     }).join('')
     + `<div style="font-size:11px;color:#999;margin-top:6px;">Sueltas: clásica ${eur(plat.sueltas.classica)} · especial ${eur(plat.sueltas.speciale)}`
     + (plat.bebidas ? (()=>{ const h=cocFechaStr(new Date()); return ` · agua ${eur(platPrecioBebida(plat,'acqua',h))} · gaseosa ${eur(platPrecioBebida(plat,'gassata',h))} · cerveza ${eur(platPrecioBebida(plat,'birra',h))}`; })() : '')
-    + `<br>Los combos no se marcan solos: copiá los del ticket.</div>`;
+    + `<br>Los combos no se marcan solos: copiá los del ticket.</div>`
+    + ((plat.promos||[]).length ? (()=>{
+        const h=cocFechaStr(new Date());
+        const pr=(plat.promos||[]).find(p=>h>=p.desde && h<=p.hasta);
+        const bt=(v,t)=>`<button type="button" onclick="setRitiro(${v})" style="padding:5px 12px;border-radius:14px;border:1px solid ${platRitiro===v?'#111':'#ddd'};background:${platRitiro===v?'#111':'#fff'};color:${platRitiro===v?'#fff':'#555'};font-size:11px;cursor:pointer;font-family:inherit;text-transform:uppercase;letter-spacing:1px;">${t}</button>`;
+        return `<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:8px;">${bt(false,'🛵 Consegna')}${bt(true,'🏃 Ritiro')}`
+          + (pr ? `<span style="font-size:11px;color:#065f46;">Promo activa: ${pr.label}</span>` : '') + `</div>`;
+      })() : '');
     return;
   }
   // Cartelito con la lista de precios que rige hoy, y cuándo entra la próxima
@@ -3246,7 +3313,13 @@ function precioEnVivo(){
     let beb=0;
     const hoyB=cocFechaStr(new Date());
     if(platV.bebidas) BEB.forEach(b=>{ const q=bQ[b.id]||0; if(q) beb+=q*platPrecioBebida(platV, catBebida(b.nombre), hoyB); });
-    return {texto:eur(precioPlataforma(c,s,comboQ,platV)+beb), aviso};
+    const listaV=Math.round((precioPlataforma(c,s,comboQ,platV)+beb)*100)/100;
+    const pctV=platPromoPct(platV, cocFechaStr(new Date()), platRitiro, listaV);
+    if(pctV>0){
+      const dV=Math.round(listaV*pctV*100)/100;
+      return {texto:eur(listaV-dV), aviso:`lista ${eur(listaV)} − ${Math.round(pctV*100)}% promo (${eur(dV)})${aviso?' · '+aviso:''}`};
+    }
+    return {texto:eur(listaV), aviso};
   }
   if(CANALES[canalActivo] && CANALES[canalActivo].delivery && L.combosDelivery){
     const comb=combinacionCombos(total,L);
@@ -3445,6 +3518,7 @@ window.editOrder=function(id){
   // Combos de plataforma (Deliveroo): los guardados, o los que se deducen
   const platE=platDe(ckEdit, listaDePedido(o), fechaDePedido(o));
   comboQ = platE ? {...combosDePedido(o, platE)} : {};
+  platRitiro = !!o.ritiro;
   renderPromos();
   // Actualizar contador con valores cargados
   actualizarContadorModal();
@@ -3555,6 +3629,16 @@ window.confirmarManual=async function(){
     }
   }
   const consumo = esDelivery ? 'delivery' : consumoActivo;
+  // Plataformas con precio propio: se guardan por separado precio de lista,
+  // descuento de la promo y lo cobrado, para medir cuánto cuesta la promo.
+  let platCampos = {ritiro:null, precioLista:null, descuento:null, cobrado:null};
+  if(platG){
+    const origP = editId ? buscarPedido(editId) : null;
+    const fRef = origP ? fechaDePedido(origP) : cocFechaStr(new Date());
+    const plR = platDe(canalActivo, origP ? listaDePedido(origP) : listaHoy(), fRef) || platG;
+    const cc = platCarrito({items, combos:{...comboQ}, ritiro:platRitiro}, plR, fRef);
+    platCampos = {ritiro:platRitiro, precioLista:cc.lista, descuento:cc.desc, cobrado:cc.cobrado};
+  }
   const btn=document.getElementById('modal-confirm-btn');btn.disabled=true;btn.textContent='...';
   try{
     if(editId){
@@ -3565,7 +3649,7 @@ window.confirmarManual=async function(){
         cliente:nombre, items, total:contarPorTipo({items}).total,
         estado:estadoPrevio, modificado:true,
         canalVenta:canalActivo, promos:promosSel, consumo,
-        combos: platG ? {...comboQ} : null
+        combos: platG ? {...comboQ} : null, ...platCampos
       });
       await ventasDiaInvalidar(orig);
       // El stock se rehace de cero para este pedido. Sin esto, cambiar las
@@ -3584,7 +3668,7 @@ window.confirmarManual=async function(){
       const datosNuevo = {cliente:nombre,items,total:contarPorTipo({items}).total,
         estado: sinImprimir ? 'completado' : 'nuevo',
         fecha:new Date().toISOString().split('T')[0],manual:true,canalVenta:canalActivo,promos:promosSel,consumo,
-        combos: platG ? {...comboQ} : null,timestamp:serverTimestamp()};
+        combos: platG ? {...comboQ} : null, ...(platG ? platCampos : {}), timestamp:serverTimestamp()};
       const refNuevo = await addDoc(collection(db,'pedidos'), datosNuevo);
       if(sinImprimir) await autoRegisterVentas({id:refNuevo.id, ...datosNuevo});
     }
@@ -5408,9 +5492,9 @@ window.exportHistorial=function(){
     [],
     // Cobrado = lo que pagó el cliente (IVA incluido). Ganancia con la fórmula real.
     // En el consumo interno la ganancia es el costo, en negativo.
-    ['Fecha','Hora','Cliente / N° pedido','Canal','Consumo','Classiche','Speciali','Empanadas','Bebidas','Cobrado','IVA','Comisión','Mercadería y rider','Ganancia','Promos','Estado','Detalle']
+    ['Fecha','Hora','Cliente / N° pedido','Canal','Consumo','Classiche','Speciali','Empanadas','Bebidas','Cobrado','Descuento promo plataforma','IVA','Comisión','Mercadería y rider','Ganancia','Promos','Estado','Detalle']
   ];
-  let tEmp=0,tBeb=0,tCosto=0,tVenta=0,tCla=0,tSpe=0,tIva=0,tCom=0,tMer=0;
+  let tEmp=0,tBeb=0,tCosto=0,tVenta=0,tCla=0,tSpe=0,tIva=0,tCom=0,tMer=0,tDesc=0;
   hCurrentList.forEach(o=>{
     const ts=o.timestamp?o.timestamp.toDate():null;
     const n=contarPorTipo(o), beb=contarBeb(o);
@@ -5418,20 +5502,20 @@ window.exportHistorial=function(){
     const venta=fx.fact, gan=fx.ganancia-fx.interno, costo=venta-gan;
     const mer=fx.mercEmp+fx.mercBeb+fx.rider+fx.interno;
     tEmp+=n.total; tBeb+=beb; tCosto+=costo; tVenta+=venta; tCla+=n.classicas; tSpe+=n.especiales;
-    tIva+=fx.iva; tCom+=fx.comision; tMer+=mer;
+    tIva+=fx.iva; tCom+=fx.comision; tMer+=mer; tDesc+=(fx.descuento||0);
     filas.push([
       ts?ts.toLocaleDateString('it-IT'):'—',
       ts?ts.toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'}):'—',
       MAY(o.cliente||'—'),
       MAY(canalLabel(o)), MAY(consumoLabel(o)),
       n.classicas, n.especiales, n.total, beb,
-      r2(venta), r2(fx.iva), r2(fx.comision), r2(mer), r2(gan),
+      r2(venta), r2(fx.descuento||0), r2(fx.iva), r2(fx.comision), r2(mer), r2(gan),
       MAY(promosLabel(o)),
       MAY(eLabel(o.estado)), MAY(itemsTexto(o))
     ]);
   });
   filas.push([]);
-  filas.push(['TOTALES','','','','',tCla,tSpe,tEmp,tBeb,r2(tVenta),r2(tIva),r2(tCom),r2(tMer),r2(tVenta-tCosto)]);
+  filas.push(['TOTALES','','','','',tCla,tSpe,tEmp,tBeb,r2(tVenta),r2(tDesc),r2(tIva),r2(tCom),r2(tMer),r2(tVenta-tCosto)]);
 
   // Resumen por canal
   const porCanal={};
@@ -6165,6 +6249,7 @@ function finPintar(r){
   if(!c.ok) h+=`<div class="fin-alerta">⚠️ El control no cierra: la ganancia (${eur(c.ganPer)}) supera el máximo posible (${eur(c.techo)}). Avisá antes de usar estos números.</div>`;
   h+='<div class="fin-grid"><div class="fin-caja">';
   h+=fila('Facturación (IVA incluido)', F.fact);
+  if(F.descuento>0.004) h+=`<div class="fin-nota" style="margin:2px 0 6px;">Ya se restaron ${E(F.descuento)} de promociones de plataformas: sin la promo, la facturación habría sido ${E(F.fact+F.descuento)}.</div>`;
   h+=fila('IVA', F.iva, '', '− ');
   h+=fila('= Ingreso neto', F.neto, 'sub');
   h+=fila('Comisiones de plataformas', F.comision, '', '− ');
