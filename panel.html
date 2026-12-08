@@ -2108,6 +2108,25 @@ const LISTAS_PRECIOS = [
             label:'−10% sobre el carrito si supera €20,00 (solo consegna)' }
         ]
       },
+      // Glovo con precios propios desde el 08/12/2026 (antes: combosDelivery
+      // 38/55/72 más el descuento de FINANZAS, descGlovoHist). Ahora también
+      // se vende la empanada suelta, mismo precio clásica y especial.
+      // Bebidas: precio todavía no cargado (pendiente de Ra), no suman.
+      glovo: {
+        desde: '2026-12-08',
+        sueltas: { classica: 6.56, speciale: 6.56 },
+        combos: {
+          dueTavola: { label:'Due A Tavola',      n:6,  precio:38.00 },
+          treTavola: { label:'Tre A Tavola',      n:9,  precio:56.00 },
+          tavolata:  { label:'Tavolata Don Salo', n:12, precio:73.33 }
+        },
+        // −10% solo sobre empanadas y combos (las bebidas a precio pleno),
+        // consegna y ritiro, del 08/12/2026 al 07/01/2027 inclusive.
+        promos: [
+          { desde:'2026-12-08', hasta:'2027-01-07', pct:0.10, minimo:0, soloConsegna:false, soloEmpanadas:true,
+            label:'−10% en empanadas y combos (bebidas a precio pleno)' }
+        ]
+      },
       // Just Eat: mismos precios que Deliveroo desde el 10/11/2026.
       // La comisión que se usa para la ganancia está en FINANZAS (config/finanzas):
       // 31,50% desde el 23/11/2026. Este campo ya no se lee.
@@ -2203,17 +2222,31 @@ function platDe(canal, L, fecha){
     .forEach(c=>{ if(String(f)>=c.desde) r={...r, ...c}; });
   return r;
 }
-// Promoción de la plataforma (descuento % sobre el total del carrito) vigente
-// en la fecha. soloConsegna: los pedidos de ritiro no la llevan.
-function platPromoPct(plat, fecha, ritiro, carrito){
-  let pct=0;
+// Promoción de la plataforma vigente en la fecha (la de mayor %).
+// soloConsegna: los pedidos de ritiro no la llevan (Deliveroo).
+// soloEmpanadas: el % va solo sobre empanadas y combos, no sobre bebidas (Glovo).
+// minimo: el importe que tiene que superar (Deliveroo: carrito > €20,00).
+function platPromoVigente(plat, fecha, ritiro, carrito, carritoEmp){
+  let best=null;
   (plat.promos||[]).forEach(p=>{
     if(String(fecha)<p.desde || String(fecha)>p.hasta) return;
     if(p.soloConsegna && ritiro) return;
-    if(!(carrito > (p.minimo||0) + 0.0001)) return;      // "supera" los €20,00
-    pct=Math.max(pct, p.pct);
+    const base = p.soloEmpanadas ? (carritoEmp ?? carrito) : carrito;
+    if(!(base > (p.minimo||0) + 0.0001)) return;
+    if(!best || p.pct>best.pct) best=p;
   });
-  return pct;
+  return best;
+}
+function platPromoPct(plat, fecha, ritiro, carrito, carritoEmp){
+  const p=platPromoVigente(plat, fecha, ritiro, carrito, carritoEmp);
+  return p ? p.pct : 0;
+}
+// Descuento en euros: sobre el carrito o solo sobre las empanadas
+function platDescuento(plat, fecha, ritiro, listaEmp, lista){
+  const p=platPromoVigente(plat, fecha, ritiro, lista, listaEmp);
+  if(!p) return {pct:0, desc:0, soloEmpanadas:false};
+  const base = p.soloEmpanadas ? listaEmp : lista;
+  return {pct:p.pct, desc:Math.round(base*p.pct*100)/100, soloEmpanadas:!!p.soloEmpanadas};
 }
 // Carrito de un pedido de plataforma: precio de lista, descuento y cobrado.
 // Lo que se factura y sobre lo que cobra comisión la plataforma es lo COBRADO.
@@ -2223,9 +2256,9 @@ function platCarrito(o, plat, f){
   let listaBeb=0;
   (o.items||[]).forEach(i=>{ if(i.tipo==='bebida') listaBeb += (parseInt(i.cantidad)||0)*platPrecioBebida(plat, catBebida(i.nombre), f); });
   const lista=Math.round((listaEmp+listaBeb)*100)/100;
-  const pct=platPromoPct(plat, f, !!o.ritiro, lista);
-  const desc=Math.round(lista*pct*100)/100;
-  return {listaEmp, listaBeb, lista, pct, desc, cobrado:Math.round((lista-desc)*100)/100};
+  const d=platDescuento(plat, f, !!o.ritiro, listaEmp, lista);
+  return {listaEmp, listaBeb, lista, pct:d.pct, desc:d.desc, soloEmpanadas:d.soloEmpanadas,
+          cobrado:Math.round((lista-d.desc)*100)/100};
 }
 // Combos del pedido. Si es un pedido sin combos guardados (cargado antes del
 // cambio), se arma la mayor cantidad posible de combos, de mayor a menor.
@@ -2665,8 +2698,10 @@ function finPedido(o){
   }
   if(emp===0) return r;
   let lista = ventaPedido(o);
-  // Glovo: el cliente paga la lista con el descuento que absorbe el local
-  if(k==='glovo') lista = lista*(1-descGlovoEn(f));
+  const platB = CANALES[k] && CANALES[k].delivery ? platDe(k, listaDePedido(o), f) : null;
+  // Glovo hasta el 07/12: el cliente paga la lista con el descuento de FINANZAS.
+  // Desde el 08/12 Glovo tiene precios propios y su promo va por platCarrito.
+  if(k==='glovo' && !platB) lista = lista*(1-descGlovoEn(f));
   // Bebidas de promo: a precio de lista con IVA 22%; el resto de la promo es empanada
   const bp=bebidasDePromos(o);
   let pBeb = bp.acqua*FIN.precioAgua + bp.gassata*FIN.precioBebida;
@@ -2675,7 +2710,6 @@ function finPedido(o){
   r.pEmp = lista - pBeb;
   // Bebidas en Deliveroo y Just Eat: se cobran al precio de la app vigente
   // ese día (platPrecioBebida), con IVA 22% y dentro de la comisión.
-  const platB = CANALES[k] && CANALES[k].delivery ? platDe(k, listaDePedido(o), f) : null;
   if(platB && platB.bebidas){
     (o.items||[]).forEach(i=>{
       if(i.tipo!=='bebida') return;
@@ -2698,7 +2732,9 @@ function finPedido(o){
   if(platB){
     const cc=platCarrito(o, platB, f);
     r.listaPlat=cc.lista; r.descuento=cc.desc;
-    if(cc.desc>0 && cc.lista>0){
+    if(cc.desc>0 && cc.soloEmpanadas){
+      r.pEmp -= cc.desc;                       // Glovo: las bebidas no llevan descuento
+    }else if(cc.desc>0 && cc.lista>0){
       const fac=cc.cobrado/cc.lista;
       r.pEmp*=fac; pBeb*=fac;
     }
@@ -3303,7 +3339,8 @@ function renderPromos(){
         const h=cocFechaStr(new Date());
         const pr=(plat.promos||[]).find(p=>h>=p.desde && h<=p.hasta);
         const bt=(v,t)=>`<button type="button" onclick="setRitiro(${v})" style="padding:5px 12px;border-radius:14px;border:1px solid ${platRitiro===v?'#111':'#ddd'};background:${platRitiro===v?'#111':'#fff'};color:${platRitiro===v?'#fff':'#555'};font-size:11px;cursor:pointer;font-family:inherit;text-transform:uppercase;letter-spacing:1px;">${t}</button>`;
-        return `<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:8px;">${bt(false,'🛵 Consegna')}${bt(true,'🏃 Ritiro')}`
+        const importaRitiro=(plat.promos||[]).some(p=>p.soloConsegna);
+        return `<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:8px;">${importaRitiro?bt(false,'🛵 Consegna')+bt(true,'🏃 Ritiro'):''}`
           + (pr ? `<span style="font-size:11px;color:#065f46;">Promo activa: ${pr.label}</span>` : '') + `</div>`;
       })() : '');
     return;
@@ -3358,11 +3395,11 @@ function precioEnVivo(){
     let beb=0;
     const hoyB=cocFechaStr(new Date());
     if(platV.bebidas) BEB.forEach(b=>{ const q=bQ[b.id]||0; if(q) beb+=q*platPrecioBebida(platV, catBebida(b.nombre), hoyB); });
-    const listaV=Math.round((precioPlataforma(c,s,comboQ,platV)+beb)*100)/100;
-    const pctV=platPromoPct(platV, cocFechaStr(new Date()), platRitiro, listaV);
-    if(pctV>0){
-      const dV=Math.round(listaV*pctV*100)/100;
-      return {texto:eur(listaV-dV), aviso:`lista ${eur(listaV)} − ${Math.round(pctV*100)}% promo (${eur(dV)})${aviso?' · '+aviso:''}`};
+    const listaEmpV=precioPlataforma(c,s,comboQ,platV);
+    const listaV=Math.round((listaEmpV+beb)*100)/100;
+    const dV=platDescuento(platV, cocFechaStr(new Date()), platRitiro, listaEmpV, listaV);
+    if(dV.desc>0){
+      return {texto:eur(listaV-dV.desc), aviso:`lista ${eur(listaV)} − ${Math.round(dV.pct*100)}% promo${dV.soloEmpanadas?' en empanadas':''} (${eur(dV.desc)})${aviso?' · '+aviso:''}`};
     }
     return {texto:eur(listaV), aviso};
   }
