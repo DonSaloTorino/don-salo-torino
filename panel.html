@@ -4417,7 +4417,10 @@ function tavPedidoHTML(p){
   const id = tavEsc(p.id);
   let botones='';
   if(p.estado==='pago_avisado' || p.estado==='esperando_pago'){
-    botones = `<button class="del-btn ok" data-id="${id}" onclick="tavConfirmar(this.dataset.id)">✓ Confirmar pago</button>
+    // Se confirma diciendo con qué llegó la plata: así se puede cuadrar con Satispay y SumUp
+    const marca=m=>p.pagoIntentado===m?' style="box-shadow:0 0 0 2px #065f46 inset;"':'';
+    botones = `<button class="del-btn ok" data-id="${id}" onclick="tavConfirmar(this.dataset.id,'satispay')"${marca('satispay')}>✓ Llegó por Satispay</button>
+      <button class="del-btn ok" data-id="${id}" onclick="tavConfirmar(this.dataset.id,'carta')"${marca('carta')}>✓ Llegó por carta</button>
       <button class="del-btn no" data-id="${id}" onclick="tavAnular(this.dataset.id)">✕ ${p.estado==='pago_avisado'?'No llegó':'No pagó'}</button>`;
   } else if(p.estado==='pagado'){
     botones = `<button class="del-btn no" data-id="${id}" onclick="tavAnular(this.dataset.id)">✕ Anular</button>`;
@@ -4428,8 +4431,17 @@ function tavPedidoHTML(p){
   if(p.estado!=='pagado'){
     botones += `<button class="del-btn no" data-id="${id}" onclick="tavBorrar(this.dataset.id)">🗑 Borrar</button>`;
   }
+  // Medio de pago: el que eligió el empleado en la página (pagoIntentado) y el
+  // que confirmaste vos (metodoPago). Si no coinciden, se ven los dos.
+  const MP={satispay:'📱 Satispay', carta:'💳 Carta'};
+  const decl = MP[p.pagoIntentado] || '';
+  const conf = MP[p.metodoPago] || '';
+  let chipMP='';
+  if(conf) chipMP=`<span class="del-chip ok">${conf}${decl && p.pagoIntentado!==p.metodoPago?' · dijo '+decl:''}</span>`;
+  else if(decl) chipMP=`<span class="del-chip franja">Dice que pagó con ${decl}</span>`;
+  else if(p.estado==='pago_avisado') chipMP=`<span class="del-chip franja">Medio de pago: no indicado</span>`;
   return `<div class="del-ped ${cls}">
-    <div class="del-ped-cab"><span class="del-cod">${id}</span>${chip}</div>
+    <div class="del-ped-cab"><span class="del-cod">${id}</span>${chip}${chipMP}</div>
     <div class="del-dato"><b>${tavEsc(MAY(p.nome))} ${tavEsc(MAY(p.cognome))}</b> · ${tel?`<a href="https://wa.me/${tavEsc(telWa)}" target="_blank" rel="noopener">${tavEsc(tel)}</a>`:'—'}</div>
     <div class="del-items">${c.n} empanadas — ${emp||'—'}${ext?'<br>'+ext:''}</div>
     <div class="del-dato">Total <b>${dinero(eur(c.declarado))}</b>${c.difiere?`<span class="tav-alerta">⚠️ Con los precios da ${eur(c.calc)}: revisá antes de confirmar</span>`:''}</div>
@@ -4461,12 +4473,13 @@ function tavRenderEntregas(){
     const falta=Math.max(0, TAV_MINIMO-colegas);
     // Totales de lo que cuenta (pagado + avisado): lo que habría que preparar
     const porSabor={}, porExtra={}; let nEmp=0, tot=0, totPagado=0, nPagado=0;
+    const porMedio={satispay:0, carta:0, otro:0};
     cuentan.forEach(p=>{
       const c=tavCuentas(p);
       Object.entries(p.empanadas||{}).forEach(([s,q])=>{ porSabor[s]=(porSabor[s]||0)+(parseInt(q)||0); });
       c.extras.forEach(x=>{ porExtra[x.nombre]=(porExtra[x.nombre]||0)+x.q; });
       nEmp+=c.n; tot+=c.declarado;
-      if(p.estado==='pagado'){ totPagado+=c.declarado; nPagado++; }
+      if(p.estado==='pagado'){ totPagado+=c.declarado; nPagado++; porMedio[p.metodoPago==='satispay'||p.metodoPago==='carta'?p.metodoPago:'otro']+=c.declarado; }
     });
     const sabores=Object.entries(porSabor).sort((a,b)=>b[1]-a[1]).map(([s,q])=>`${tavEsc(s)} <b>${q}</b>`).join(' · ');
     const extras=Object.entries(porExtra).map(([s,q])=>`${tavEsc(s)} <b>${q}</b>`).join(' · ');
@@ -4490,6 +4503,7 @@ function tavRenderEntregas(){
         <div><b>${nEmp}</b> empanadas${sabores?' — '+sabores:''}</div>
         ${extras?`<div>${extras}</div>`:''}
         <div>Total ${dinero(eur(tot))} · confirmado por vos ${dinero(eur(totPagado))} (${nPagado} de ${colegas})</div>
+        ${nPagado?`<div>Confirmado: 📱 Satispay ${dinero(eur(porMedio.satispay))} · 💳 Carta ${dinero(eur(porMedio.carta))}${porMedio.otro>0.004?` · sin medio ${dinero(eur(porMedio.otro))}`:''}</div>`:''}
       </div>
       ${activos.map(tavPedidoHTML).join('')}
       ${otros.map(tavPedidoHTML).join('')}
@@ -4710,12 +4724,15 @@ async function tavCambiarEstado(p, nuevo, extra){
   try{ await tavAjustarContador(p.empresa, p.fecha, delta); }
   catch(e){ console.error('contador tavolo', e); alert('El pedido se guardó, pero no se pudo corregir el contador de colegas: '+e.message); }
 }
-window.tavConfirmar=async function(id){
+window.tavConfirmar=async function(id, metodo){
   const p=tavPedidos.find(x=>x.id===id); if(!p) return;
   const c=tavCuentas(p);
+  const MPN={satispay:'SATISPAY', carta:'CARTA (SUMUP)'};
   const aviso = c.difiere ? `\n\n⚠️ El total del pedido (${eur(c.declarado)}) no coincide con los precios (${eur(c.calc)}).` : '';
-  if(!confirm(`Confirmar el pago de ${id}?\n\n${MAY(p.nome)} ${MAY(p.cognome)} · ${eur(c.declarado)}${aviso}`)) return;
-  try{ await tavCambiarEstado(p,'pagado',{ pagadoMs:Date.now() }); }
+  const distinto = (p.pagoIntentado && metodo && p.pagoIntentado!==metodo)
+    ? `\n\nOjo: el empleado eligió ${MPN[p.pagoIntentado]} en la página.` : '';
+  if(!confirm(`Confirmar el pago de ${id} por ${MPN[metodo]||'—'}?\n\n${MAY(p.nome)} ${MAY(p.cognome)} · ${eur(c.declarado)}${aviso}${distinto}`)) return;
+  try{ await tavCambiarEstado(p,'pagado',{ pagadoMs:Date.now(), metodoPago: metodo||null }); }
   catch(err){ alert('Error: '+err.message); }
 };
 window.tavAnular=async function(id){
