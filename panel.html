@@ -2375,7 +2375,11 @@ const CANALES = {
   // local: 1-8 y 9+. Sin esa distinción, un pedido de 5 saldría €38.
   // propio:true lo agrupa aparte en las estadísticas, sin mezclarlo con
   // Glovo ni con los pedidos del mostrador.
-  logistica:{label:'Consegna',  corto:'Consegna',  delivery:false, propio:true}
+  logistica:{label:'Consegna',  corto:'Consegna',  delivery:false, propio:true},
+  // ── TAVOLO EMPANADAS: pedidos de empresas ──
+  // Un pedido por entrega, con los totales de todos los colegas. Se cobra al
+  // precio de tavolo.html (guardado en ventaEmp), sin comisión ni envío.
+  tavolo:   {label:'Tavolo',    corto:'Tavolo',    delivery:false}
 };
 // ¿Este pedido factura? El consumo interno no.
 function esConsumoInterno(o){ return canalKey(o)==='interno'; }
@@ -2538,6 +2542,8 @@ function ventaPedido(o){
   const k = canalKey(o);
   // El consumo interno y las devoluciones no facturan
   if(CANALES[k].esVenta===false) return 0;
+  // Tavolo: lo que pagaron los colegas por las empanadas (sin bebidas ni dulces)
+  if(k==='tavolo') return (typeof o.ventaEmp==='number') ? o.ventaEmp : n.total*4;
   // Cada pedido se cobra con la lista que regía el día que entró
   const L = listaDePedido(o);
   const plat = CANALES[k].delivery ? platDe(k, L, fechaDePedido(o)) : null;
@@ -4502,6 +4508,9 @@ function tavRenderEntregas(){
         ${tavCerrado(fecha)?'<span class="del-chip rech">🔒 Cerrado 12:30</span>':''}
         <span class="tav-cont ${falta?'':'ok'}">👥 ${colegas}/${TAV_MINIMO} colegas${falta?` · faltan ${falta}`:' · mínimo alcanzado'}</span>
         <button class="del-btn" style="margin-left:auto;" data-cod="${tavEsc(cod)}" data-fecha="${tavEsc(fecha)}" onclick="tavPrecomanda(this.dataset.cod,this.dataset.fecha)">🖨 Precomanda</button>
+        ${(orders||[]).some(o=>o.id===tavIdComanda(cod,fecha))
+          ? '<span class="del-chip ok">✓ En cocina</span>'
+          : `<button class="del-btn ok" data-cod="${tavEsc(cod)}" data-fecha="${tavEsc(fecha)}" onclick="tavMandarCocina(this.dataset.cod,this.dataset.fecha,this)">🍳 Mandar a cocina</button>`}
       </div>
       ${e&&e.direccion?`<div class="del-dato">🛵 ${tavEsc(MAY(e.direccion))}</div>`:''}
       <div class="tav-tot">
@@ -4763,6 +4772,76 @@ window.tavRestaurar=async function(id){
 // nombre + inicial del apellido. Entran los pagados y los que avisaron que
 // pagaron (marcados). Se imprime con la impresora del navegador (A4 o tickets).
 // No toca stock, caja ni estadísticas.
+// ── PARTE 3: COMANDA A COCINA ──
+// Crea UN pedido en PEDIDOS con los totales de la entrega: la Munbyn lo
+// imprime, el panel descuenta el stock y entra en las estadísticas (canal
+// Tavolo, a precio de tavolo.html). La colección pedidos es pública: va SIN
+// nombres ni teléfonos. El id es fijo por empresa y fecha, así no se puede
+// mandar dos veces.
+function tavIdComanda(cod, fecha){ return 'TAV_'+String(cod).replace(/[^a-zA-Z0-9]/g,'_')+'_'+fecha; }
+window.tavMandarCocina=async function(cod, fecha, btn){
+  const id=tavIdComanda(cod, fecha);
+  const lista=tavPedidos.filter(p=>p.empresa===cod && p.fecha===fecha && TAV_CUENTA[p.estado]);
+  if(!lista.length){ alert('No hay pedidos pagados o avisados para esta entrega.'); return; }
+  const e=tavEmpresa(cod);
+  const nombreEmp=MAY(e?e.nombre:cod), franja=e&&e.franja?e.franja:'';
+  const sinConf=lista.filter(p=>p.estado!=='pagado').length;
+  const porSabor={}, porExtra={}; let venta=0;
+  lista.forEach(p=>{
+    const PR=tavPrecioDe(p);
+    Object.entries(p.empanadas||{}).forEach(([s,q])=>{
+      q=parseInt(q)||0; if(!q) return;
+      porSabor[s]=(porSabor[s]||0)+q;
+      venta+=q*(tipoDeSabor(s)==='speciale'?PR.speciale:PR.classica);
+    });
+    tavCuentas(p).extras.forEach(x=>{ porExtra[x.nombre]=(porExtra[x.nombre]||0)+x.q; });
+  });
+  venta=Math.round(venta*100)/100;
+  const cla=[], spe=[]; let nCl=0, nSp=0;
+  Object.entries(porSabor).sort((a,b)=>b[1]-a[1]).forEach(([s,q])=>{
+    const em=EMP.find(x=>x.nombre===s);
+    const t=em?tipoDe(em):tipoDeSabor(s);
+    const it={nombre:nombreConPrefijo(s,t), cantidad:q, curcuma: em?em.curcuma===true:false, tipo:'empanada', tipoEmp:t};
+    if(t==='speciale'){ spe.push(it); nSp+=q; } else { cla.push(it); nCl+=q; }
+  });
+  const extras=Object.entries(porExtra).map(([n,q])=>({nombre:n, cantidad:q, curcuma:false, tipo:/ALFAJOR/i.test(n)?'dolce':'bebida'}));
+  const resumen=[];
+  if(nCl) resumen.push({nombre:'CLASSICHE', cantidad:nCl, tipo:'resumen'});
+  if(nSp) resumen.push({nombre:'SPECIALI',  cantidad:nSp, tipo:'resumen'});
+  resumen.push({nombre:'TAVOLO '+nombreEmp+(franja?' '+franja:''), cantidad:1, tipo:'resumen'});
+  const items=[...cla, ...spe, ...extras, ...resumen];
+  const txt=`Mandar a cocina ${nombreEmp} (${delFechaLegible(fecha)}):\n\n`+
+    `${nCl+nSp} empanadas de ${lista.length} colegas.\n`+
+    (sinConf?`⚠️ ${sinConf} avisaron que pagaron pero todavía no los confirmaste. Entran igual.\n`:'')+
+    `\nImprime la comanda, descuenta stock y entra en estadísticas. Se puede mandar UNA sola vez.`;
+  if(!confirm(txt)) return;
+  if(btn){ btn.disabled=true; btn.textContent='...'; }
+  try{
+    const ya=await getDoc(doc(db,'pedidos',id));
+    if(ya.exists()){ alert('Esta entrega ya se mandó a cocina.'); tavRenderEntregas(); return; }
+    await setDoc(doc(db,'pedidos',id), {
+      cliente: 'TAVOLO · '+nombreEmp+(franja?' · '+franja:''),
+      items,
+      total: nCl+nSp,
+      estado: 'nuevo',
+      canalVenta: 'tavolo',
+      consumo: 'delivery',
+      promos: {},
+      fecha,
+      franja,
+      ventaEmp: venta,
+      colegas: lista.length,
+      timestamp: serverTimestamp()
+    });
+    alert('✓ Mandado a cocina. Fijate en PEDIDOS que haya salido la comanda.');
+  }catch(err){
+    alert('No se pudo mandar: '+err.message);
+    if(btn){ btn.disabled=false; btn.textContent='🍳 Mandar a cocina'; }
+    return;
+  }
+  setTimeout(tavRenderEntregas, 800);
+};
+
 window.tavPrecomanda=function(cod, fecha){
   const e=tavEmpresa(cod);
   const lista=tavPedidos.filter(p=>p.empresa===cod && p.fecha===fecha && TAV_CUENTA[p.estado])
