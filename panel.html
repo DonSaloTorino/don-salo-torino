@@ -4440,8 +4440,12 @@ function tavPedidoHTML(p){
   if(conf) chipMP=`<span class="del-chip ok">${conf}${decl && p.pagoIntentado!==p.metodoPago?' · dijo '+decl:''}</span>`;
   else if(decl) chipMP=`<span class="del-chip franja">Dice que pagó con ${decl}</span>`;
   else if(p.estado==='pago_avisado') chipMP=`<span class="del-chip franja">Medio de pago: no indicado</span>`;
+  // Horas: cuándo pidió, cuándo tocó "Ho pagato" y cuándo lo confirmaste vos
+  const hora=ms=>{ const n=Number(ms); return n>0?new Date(n).toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Rome'}):''; };
+  const horas=[hora(p.creadoMs)&&'pidió '+hora(p.creadoMs), hora(p.avisadoMs)&&'avisó el pago '+hora(p.avisadoMs), hora(p.pagadoMs)&&'confirmaste '+hora(p.pagadoMs)].filter(Boolean).join(' · ');
   return `<div class="del-ped ${cls}">
     <div class="del-ped-cab"><span class="del-cod">${id}</span>${chip}${chipMP}</div>
+    ${horas?`<div class="del-dato">🕒 ${MAY(horas)}</div>`:''}
     <div class="del-dato"><b>${tavEsc(MAY(p.nome))} ${tavEsc(MAY(p.cognome))}</b> · ${tel?`<a href="https://wa.me/${tavEsc(telWa)}" target="_blank" rel="noopener">${tavEsc(tel)}</a>`:'—'}</div>
     <div class="del-items">${c.n} empanadas — ${emp||'—'}${ext?'<br>'+ext:''}</div>
     <div class="del-dato">Total <b>${dinero(eur(c.declarado))}</b>${c.difiere?`<span class="tav-alerta">⚠️ Con los precios da ${eur(c.calc)}: revisá antes de confirmar</span>`:''}</div>
@@ -4484,7 +4488,7 @@ function tavRenderEntregas(){
     const sabores=Object.entries(porSabor).sort((a,b)=>b[1]-a[1]).map(([s,q])=>`${tavEsc(s)} <b>${q}</b>`).join(' · ');
     const extras=Object.entries(porExtra).map(([s,q])=>`${tavEsc(s)} <b>${q}</b>`).join(' · ');
     const orden={pago_avisado:0, esperando_pago:1, pagado:2, rechazado:3};
-    const ord=[...lista].sort((a,b)=>(orden[a.estado]??9)-(orden[b.estado]??9) || String(a.id).localeCompare(String(b.id)));
+    const ord=[...lista].sort((a,b)=>(orden[a.estado]??9)-(orden[b.estado]??9) || (Number(a.creadoMs)||0)-(Number(b.creadoMs)||0) || String(a.id).localeCompare(String(b.id)));
     const activos=ord.filter(p=>p.estado==='pago_avisado'||p.estado==='pagado');
     const sinAviso=ord.filter(p=>p.estado==='esperando_pago');
     const anulados=ord.filter(p=>p.estado==='rechazado');
