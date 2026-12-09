@@ -4497,6 +4497,7 @@ function tavRenderEntregas(){
         ${e&&e.franja?`<span class="del-chip franja">${tavEsc(e.franja)}</span>`:''}
         ${tavCerrado(fecha)?'<span class="del-chip rech">🔒 Cerrado 12:30</span>':''}
         <span class="tav-cont ${falta?'':'ok'}">👥 ${colegas}/${TAV_MINIMO} colegas${falta?` · faltan ${falta}`:' · mínimo alcanzado'}</span>
+        <button class="del-btn" style="margin-left:auto;" data-cod="${tavEsc(cod)}" data-fecha="${tavEsc(fecha)}" onclick="tavPrecomanda(this.dataset.cod,this.dataset.fecha)">🖨 Precomanda</button>
       </div>
       ${e&&e.direccion?`<div class="del-dato">🛵 ${tavEsc(MAY(e.direccion))}</div>`:''}
       <div class="tav-tot">
@@ -4750,6 +4751,72 @@ window.tavRestaurar=async function(id){
   if(!confirm(`Volver ${id} a pendiente?`)) return;
   try{ await tavCambiarEstado(p,'pago_avisado',{ restauradoMs:Date.now() }); }
   catch(err){ alert('Error: '+err.message); }
+};
+
+// ── PRECOMANDA ──
+// Hoja para la cocina con lo que hay que preparar para una entrega: total por
+// sabor (clásicas y especiales), bebidas y dulces, y una bolsa por persona con
+// nombre + inicial del apellido. Entran los pagados y los que avisaron que
+// pagaron (marcados). Se imprime con la impresora del navegador (A4 o tickets).
+// No toca stock, caja ni estadísticas.
+window.tavPrecomanda=function(cod, fecha){
+  const e=tavEmpresa(cod);
+  const lista=tavPedidos.filter(p=>p.empresa===cod && p.fecha===fecha && TAV_CUENTA[p.estado])
+    .sort((a,b)=>String(a.nome).localeCompare(String(b.nome)));
+  if(!lista.length){ alert('No hay pedidos pagados ni avisados para esta entrega.'); return; }
+  const cla={}, spe={}, ext={};
+  let nEmp=0;
+  lista.forEach(p=>{
+    Object.entries(p.empanadas||{}).forEach(([sab,q])=>{
+      q=parseInt(q)||0; nEmp+=q;
+      const dst = tipoDeSabor(sab)==='speciale' ? spe : cla;
+      dst[sab]=(dst[sab]||0)+q;
+    });
+    tavCuentas(p).extras.forEach(x=>{ ext[x.nombre]=(ext[x.nombre]||0)+x.q; });
+  });
+  const filas=o=>Object.entries(o).sort((a,b)=>b[1]-a[1]).map(([n,q])=>`<tr><td>${tavEsc(n)}</td><td class="q">${q}</td></tr>`).join('');
+  const sum=o=>Object.values(o).reduce((a,b)=>a+b,0);
+  const ahora=new Date();
+  const pendientes=lista.filter(p=>p.estado!=='pagado').length;
+  const bolsas=lista.map(p=>{
+    const nom=MAY(p.nome)+' '+(String(p.cognome||'').trim().charAt(0).toUpperCase())+'.';
+    const emp=Object.entries(p.empanadas||{}).map(([sab,q])=>`${parseInt(q)||0} ${tavEsc(sab)}`).join('<br>');
+    const ex=tavCuentas(p).extras.map(x=>`${x.q} ${tavEsc(x.nombre)}`).join('<br>');
+    return `<div class="bolsa"><div class="bn">${tavEsc(nom)} <span>${tavEsc(p.id)}</span>${p.estado!=='pagado'?' <i>pago a confirmar</i>':''}</div>
+      <div class="bi">${emp}${ex?'<br>'+ex:''}</div></div>`;
+  }).join('');
+  const html=`<!doctype html><html><head><meta charset="utf-8"><title>Precomanda ${tavEsc(MAY(e?e.nombre:cod))}</title>
+  <style>
+    @page{ margin:8mm; }
+    body{ font-family:Arial,Helvetica,sans-serif; color:#000; margin:0; }
+    .w{ max-width:76mm; margin:0 auto; }
+    h1{ font-size:20px; margin:0 0 2px; text-transform:uppercase; }
+    .m{ font-size:12px; margin-bottom:8px; line-height:1.4; }
+    .tot{ font-size:26px; font-weight:800; border:2px solid #000; text-align:center; padding:4px; margin:8px 0; }
+    h2{ font-size:13px; margin:12px 0 4px; border-bottom:1px solid #000; text-transform:uppercase; }
+    table{ width:100%; border-collapse:collapse; font-size:14px; }
+    td{ padding:2px 0; border-bottom:1px dotted #999; }
+    td.q{ text-align:right; font-weight:800; width:40px; font-size:16px; }
+    .bolsa{ border:1px solid #000; padding:5px 7px; margin:6px 0; page-break-inside:avoid; }
+    .bn{ font-weight:800; font-size:14px; }
+    .bn span{ font-weight:400; font-size:11px; }
+    .bn i{ font-weight:400; font-size:10px; }
+    .bi{ font-size:13px; line-height:1.4; margin-top:2px; }
+    .pie{ font-size:10px; margin-top:10px; text-align:center; }
+  </style></head><body><div class="w">
+    <h1>Precomanda · ${tavEsc(MAY(e?e.nombre:cod))}</h1>
+    <div class="m">Entrega ${delFechaLegible(fecha)}${e&&e.franja?' · '+tavEsc(e.franja):''}<br>${e&&e.direccion?tavEsc(MAY(e.direccion)):''}<br>
+      ${lista.length} personas${pendientes?` (${pendientes} con pago a confirmar)`:''} · impresa a las ${ahora.toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'})}</div>
+    <div class="tot">${nEmp} EMPANADAS</div>
+    <h2>Clásicas · ${sum(cla)}</h2><table>${filas(cla)||'<tr><td>—</td></tr>'}</table>
+    <h2>Especiales · ${sum(spe)}</h2><table>${filas(spe)||'<tr><td>—</td></tr>'}</table>
+    ${Object.keys(ext).length?`<h2>Bebidas y dulces</h2><table>${filas(ext)}</table>`:''}
+    <h2>Bolsas · una por persona</h2>${bolsas}
+    <div class="pie">Precomanda: los pedidos que entren después de esta hora no están.</div>
+  </div><script>window.onload=()=>{ setTimeout(()=>window.print(),200); };<\/script></body></html>`;
+  const w=window.open('','_blank');
+  if(!w){ alert('El navegador bloqueó la ventana. Permití las ventanas emergentes para el panel y probá de nuevo.'); return; }
+  w.document.open(); w.document.write(html); w.document.close();
 };
 
 // Borra el pedido de la base. No llegó a ser una venta: no toca stock ni caja.
