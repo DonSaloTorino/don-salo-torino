@@ -4459,6 +4459,14 @@ function tavPedidoHTML(p){
   </div>`;
 }
 
+// Entregas minimizadas (flecha ▾/▸): se recuerda en este navegador
+let tavMinim=new Set();
+try{ tavMinim=new Set(JSON.parse(localStorage.getItem('tavMinim')||'[]')); }catch(e){}
+window.tavToggleEntrega=function(k){
+  if(tavMinim.has(k)) tavMinim.delete(k); else tavMinim.add(k);
+  try{ localStorage.setItem('tavMinim', JSON.stringify([...tavMinim])); }catch(e){}
+  tavRenderEntregas();
+};
 function tavRenderEntregas(){
   const cont=document.getElementById('tav-entregas');
   if(!cont) return;
@@ -4500,8 +4508,10 @@ function tavRenderEntregas(){
     const anulados=ord.filter(p=>p.estado==='rechazado');
     const otros=ord.filter(p=>!['pago_avisado','pagado','esperando_pago','rechazado'].includes(p.estado));
 
+    const mini=tavMinim.has(k);
     h+=`<div class="tav-entrega">
       <div class="tav-ent-cab">
+        <button class="del-btn" style="min-width:38px;padding:4px 10px;font-size:15px;" title="${mini?'Mostrar':'Minimizar'}" data-k="${tavEsc(k)}" onclick="tavToggleEntrega(this.dataset.k)">${mini?'▸':'▾'}</button>
         <span class="tav-ent-tit">${tavEsc(MAY(e?e.nombre:cod))}</span>
         <span class="del-chip franja">${delFechaLegible(fecha)}</span>
         ${e&&e.franja?`<span class="del-chip franja">${tavEsc(e.franja)}</span>`:''}
@@ -4512,6 +4522,7 @@ function tavRenderEntregas(){
           ? '<span class="del-chip ok">✓ En cocina</span>'
           : `<button class="del-btn ok" data-cod="${tavEsc(cod)}" data-fecha="${tavEsc(fecha)}" onclick="tavMandarCocina(this.dataset.cod,this.dataset.fecha,this)">🍳 Mandar a cocina</button>`}
       </div>
+      ${mini?`<div class="del-dato">${nEmp} empanadas · ${colegas} colegas · minimizado</div>`:`
       ${e&&e.direccion?`<div class="del-dato">🛵 ${tavEsc(MAY(e.direccion))}</div>`:''}
       <div class="tav-tot">
         <div><b>${nEmp}</b> empanadas${sabores?' — '+sabores:''}</div>
@@ -4522,7 +4533,7 @@ function tavRenderEntregas(){
       ${activos.map(tavPedidoHTML).join('')}
       ${otros.map(tavPedidoHTML).join('')}
       ${sinAviso.length?`<details class="tav-detalle"><summary>Sin avisar el pago (${sinAviso.length})</summary>${sinAviso.map(tavPedidoHTML).join('')}</details>`:''}
-      ${anulados.length?`<details class="tav-detalle"><summary>Anulados (${anulados.length})</summary>${anulados.map(tavPedidoHTML).join('')}</details>`:''}
+      ${anulados.length?`<details class="tav-detalle"><summary>Anulados (${anulados.length})</summary>${anulados.map(tavPedidoHTML).join('')}</details>`:''}`}
     </div>`;
   });
   cont.innerHTML=h;
