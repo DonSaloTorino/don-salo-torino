@@ -4779,10 +4779,11 @@ window.tavRestaurar=async function(id){
 // nombres ni teléfonos. El id es fijo por empresa y fecha, así no se puede
 // mandar dos veces.
 function tavIdComanda(cod, fecha){ return 'TAV_'+String(cod).replace(/[^a-zA-Z0-9]/g,'_')+'_'+fecha; }
-window.tavMandarCocina=async function(cod, fecha, btn){
+// auto=true: lo manda solo el panel a las 12:30, sin preguntar ni avisos que frenen.
+window.tavMandarCocina=async function(cod, fecha, btn, auto){
   const id=tavIdComanda(cod, fecha);
   const lista=tavPedidos.filter(p=>p.empresa===cod && p.fecha===fecha && TAV_CUENTA[p.estado]);
-  if(!lista.length){ alert('No hay pedidos pagados o avisados para esta entrega.'); return; }
+  if(!lista.length){ if(!auto) alert('No hay pedidos pagados o avisados para esta entrega.'); return; }
   const e=tavEmpresa(cod);
   const nombreEmp=MAY(e?e.nombre:cod), franja=e&&e.franja?e.franja:'';
   const sinConf=lista.filter(p=>p.estado!=='pagado').length;
@@ -4814,12 +4815,16 @@ window.tavMandarCocina=async function(cod, fecha, btn){
     `${nCl+nSp} empanadas de ${lista.length} colegas.\n`+
     (sinConf?`⚠️ ${sinConf} avisaron que pagaron pero todavía no los confirmaste. Entran igual.\n`:'')+
     `\nImprime la comanda, descuenta stock y entra en estadísticas. Se puede mandar UNA sola vez.`;
-  if(!confirm(txt)) return;
+  if(!auto && !confirm(txt)) return;
   if(btn){ btn.disabled=true; btn.textContent='...'; }
   try{
-    const ya=await getDoc(doc(db,'pedidos',id));
-    if(ya.exists()){ alert('Esta entrega ya se mandó a cocina.'); tavRenderEntregas(); return; }
-    await setDoc(doc(db,'pedidos',id), {
+    // En una transacción: si el panel está abierto en dos aparatos, solo uno
+    // lo crea y la comanda sale una sola vez.
+    const ref=doc(db,'pedidos',id);
+    const creado=await runTransaction(db, async tx=>{
+      const ya=await tx.get(ref);
+      if(ya.exists()) return false;
+      tx.set(ref, {
       cliente: 'TAVOLO · '+nombreEmp+(franja?' · '+franja:''),
       items,
       total: nCl+nSp,
@@ -4831,16 +4836,45 @@ window.tavMandarCocina=async function(cod, fecha, btn){
       franja,
       ventaEmp: venta,
       colegas: lista.length,
+      automatico: !!auto,
       timestamp: serverTimestamp()
+      });
+      return true;
     });
-    alert('✓ Mandado a cocina. Fijate en PEDIDOS que haya salido la comanda.');
+    if(!creado){ if(!auto) alert('Esta entrega ya se mandó a cocina.'); tavRenderEntregas(); return; }
+    if(!auto) alert('✓ Mandado a cocina. Fijate en PEDIDOS que haya salido la comanda.');
+    else console.log('Tavolo: comanda automática', id);
   }catch(err){
-    alert('No se pudo mandar: '+err.message);
+    console.error('tavMandarCocina', err);
+    if(!auto) alert('No se pudo mandar: '+err.message);
     if(btn){ btn.disabled=false; btn.textContent='🍳 Mandar a cocina'; }
     return;
   }
   setTimeout(tavRenderEntregas, 800);
 };
+
+// A las 12:30 (TAV_CUTOFF) el panel manda solo a cocina cada entrega de HOY
+// que llegó al mínimo de colegas. Si no llegó al mínimo, no manda nada: queda
+// el botón para decidir a mano. Necesita el panel abierto y con sesión.
+const tavAutoIntentados=new Set();
+async function tavAutoCocina(){
+  try{
+    if(!auth.currentUser || !tavListoPed || isFirstLoad) return;
+    await tavListoPed;
+    const hoy=cocHoy();
+    if(!tavCerrado(hoy)) return;
+    const grupos={};
+    tavPedidos.forEach(p=>{ if(p.fecha===hoy && TAV_CUENTA[p.estado]) (grupos[p.empresa]=grupos[p.empresa]||[]).push(p); });
+    for(const [cod, lista] of Object.entries(grupos)){
+      const id=tavIdComanda(cod, hoy);
+      if(lista.length<TAV_MINIMO || tavAutoIntentados.has(id)) continue;
+      if((orders||[]).some(o=>o.id===id)) continue;
+      tavAutoIntentados.add(id);
+      await tavMandarCocina(cod, hoy, null, true);
+    }
+  }catch(e){ console.error('tavAutoCocina', e); }
+}
+setInterval(tavAutoCocina, 30000);
 
 window.tavPrecomanda=function(cod, fecha){
   const e=tavEmpresa(cod);
