@@ -2782,20 +2782,28 @@ function finHabiles(clave){
 // Costo fijo mensual vigente en una fecha (por defecto, hoy)
 function finFijoMensual(fecha){ return finFijoEn(fecha || cocFechaStr(new Date())); }
 // Costos del mes (publicidad Deliveroo, mantenimiento y Prime de Glovo).
-// Si un mes no tiene nada cargado, usa los del último mes cargado antes:
-// se pasan solos de un mes al otro. Si cambian, se cargan en ese mes y desde
-// ahí siguen los nuevos.
+// CADA COSTO POR SEPARADO: si en un mes no está cargado, usa el último importe
+// cargado de ESE costo en un mes anterior. Así, si en un mes cambiás solo la
+// publicidad de Deliveroo, los dos de Glovo siguen con su último importe (no
+// pasan a cero). Para que un costo quede en cero, hay que escribir 0.
 const FIN_CAMPOS_MES=['publiDeliveroo','mantGlovo','primeGlovo'];
-function finMesTieneCostos(x){ return !!x && FIN_CAMPOS_MES.some(k=>x[k]!==undefined && x[k]!==null && x[k]!==''); }
+const finCampoCargado=v=>v!==undefined && v!==null && v!=='' && !isNaN(Number(v));
+function finMesTieneCostos(x){ return !!x && FIN_CAMPOS_MES.some(k=>finCampoCargado(x[k])); }
 function finCostosMesDatos(clave, meses){
   meses=meses||FIN.meses||{};
-  if(finMesTieneCostos(meses[clave])) return {x:meses[clave], de:clave};
-  const prev=Object.keys(meses).filter(k=>k<clave && finMesTieneCostos(meses[k])).sort().pop();
-  return prev ? {x:meses[prev], de:prev} : {x:{}, de:null};
+  const orden=Object.keys(meses).filter(m=>m<=clave).sort();
+  const x={}, origen={};
+  FIN_CAMPOS_MES.forEach(k=>{
+    const m=orden.filter(mm=>meses[mm] && finCampoCargado(meses[mm][k])).pop();
+    if(m){ x[k]=Number(meses[m][k]); origen[k]=m; } else { x[k]=0; origen[k]=null; }
+  });
+  const copiadosDe=[...new Set(FIN_CAMPOS_MES.map(k=>origen[k]).filter(m=>m && m!==clave))].sort();
+  const nada=FIN_CAMPOS_MES.every(k=>!origen[k]);
+  return {x, origen, copiadosDe, nada};
 }
 function finCostosMes(clave){
   const x=finCostosMesDatos(clave).x;
-  return (Number(x.publiDeliveroo)||0)+(Number(x.mantGlovo)||0)+(Number(x.primeGlovo)||0);
+  return x.publiDeliveroo+x.mantGlovo+x.primeGlovo;
 }
 // Meses que toca un período, con los días calendario de cada uno
 function finMesesDe(desde, hasta){
@@ -7179,9 +7187,9 @@ function finPintar(r){
   h+=fila('Costos fijos ('+per.dias+' días calendario)', per.fijos, '', '− ');
   h+=fila('= RESULTADO', c.resultado, 'res');
   const mmaa=c=>c.split('-').reverse().join('/');
-  const sinCostosMes = per.meses.filter(m=>!finCostosMesDatos(m.clave).de).map(m=>mmaa(m.clave));
-  const copiados = per.meses.map(m=>({m:m.clave, d:finCostosMesDatos(m.clave).de})).filter(o=>o.d && o.d!==o.m);
-  if(copiados.length) h+=`<div class="fin-nota">Costos del período de ${copiados.map(o=>mmaa(o.m)+' copiados de '+mmaa(o.d)).join(', ')}. Si cambian, cargalos en ⚙️ Parámetros.</div>`;
+  const sinCostosMes = per.meses.filter(m=>finCostosMesDatos(m.clave).nada).map(m=>mmaa(m.clave));
+  const copiados = per.meses.map(m=>({m:m.clave, d:finCostosMesDatos(m.clave).copiadosDe})).filter(o=>o.d.length);
+  if(copiados.length) h+=`<div class="fin-nota">Costos del período de ${copiados.map(o=>mmaa(o.m)+' copiados de '+o.d.map(mmaa).join(' y ')).join(', ')}. Si cambian, cargalos en ⚙️ Parámetros.</div>`;
   if(sinCostosMes.length) h+=`<div class="fin-nota">Sin costos del período cargados para ${sinCostosMes.join(', ')} (⚙️ Parámetros).</div>`;
   h+='</div>';
 
@@ -7345,10 +7353,10 @@ function finPintarMes(){
   const [y,m]=c.split('-').map(Number);
   const box=document.getElementById('fin-mes-campos');
   const v=k=>(x[k]===undefined||x[k]===null)?'':x[k];
-  // Si este mes no tiene nada, se ven en gris los que se copian del último mes cargado
-  const her=finMesTieneCostos(x)?{de:null,x:{}}:finCostosMesDatos(c, finMesesEdit);
-  const ph=k=>her.de&&her.x[k]!==undefined&&her.x[k]!==null?String(her.x[k]):'';
-  const nota=her.de?`<div style="grid-column:1/-1;font-size:11px;color:#1A5437;">Sin cargar: se usan los de ${her.de.split('-').reverse().join('/')} (en gris). Escribí solo si cambian.</div>`:'';
+  // Cada costo sin cargar en este mes se ve en gris con el importe que se copia
+  const her=finCostosMesDatos(c, finMesesEdit);
+  const ph=k=>(!finCampoCargado(x[k]) && her.origen[k] && her.origen[k]!==c)?String(her.x[k]):'';
+  const nota=her.copiadosDe.length?`<div style="grid-column:1/-1;font-size:11px;color:#1A5437;">Los que están en gris no se cargaron este mes: se usa el último importe cargado (${her.copiadosDe.map(m=>m.split('-').reverse().join('/')).join(' y ')}). Escribí solo los que cambian; 0 si un costo se terminó.</div>`:'';
   box.innerHTML=`${nota}
     <label>Publicidad Deliveroo € <small>"Annunci Marketer", neto</small><input type="number" step="0.01" min="0" id="fin-m-publi" value="${v('publiDeliveroo')}" placeholder="${ph('publiDeliveroo')}"></label>
     <label>Mantenimiento Glovo € <small>"Costo di manutenzione"</small><input type="number" step="0.01" min="0" id="fin-m-mant" value="${v('mantGlovo')}" placeholder="${ph('mantGlovo')}"></label>
