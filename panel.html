@@ -2786,7 +2786,7 @@ function finFijoMensual(fecha){ return finFijoEn(fecha || cocFechaStr(new Date()
 // cargado de ESE costo en un mes anterior. Así, si en un mes cambiás solo la
 // publicidad de Deliveroo, los dos de Glovo siguen con su último importe (no
 // pasan a cero). Para que un costo quede en cero, hay que escribir 0.
-const FIN_CAMPOS_MES=['publiDeliveroo','mantGlovo','primeGlovo'];
+const FIN_CAMPOS_MES=['publiDeliveroo','publiGlovo','mantGlovo','primeGlovo'];
 const finCampoCargado=v=>v!==undefined && v!==null && v!=='' && !isNaN(Number(v));
 function finMesTieneCostos(x){ return !!x && FIN_CAMPOS_MES.some(k=>finCampoCargado(x[k])); }
 function finCostosMesDatos(clave, meses){
@@ -2803,7 +2803,7 @@ function finCostosMesDatos(clave, meses){
 }
 function finCostosMes(clave){
   const x=finCostosMesDatos(clave).x;
-  return x.publiDeliveroo+x.mantGlovo+x.primeGlovo;
+  return x.publiDeliveroo+x.publiGlovo+x.mantGlovo+x.primeGlovo;
 }
 // Meses que toca un período, con los días calendario de cada uno
 function finMesesDe(desde, hasta){
@@ -7359,13 +7359,14 @@ function finPintarMes(){
   const nota=her.copiadosDe.length?`<div style="grid-column:1/-1;font-size:11px;color:#1A5437;">Los que están en gris no se cargaron este mes: se usa el último importe cargado (${her.copiadosDe.map(m=>m.split('-').reverse().join('/')).join(' y ')}). Escribí solo los que cambian; 0 si un costo se terminó.</div>`:'';
   box.innerHTML=`${nota}
     <label>Publicidad Deliveroo € <small>"Annunci Marketer", neto</small><input type="number" step="0.01" min="0" id="fin-m-publi" value="${v('publiDeliveroo')}" placeholder="${ph('publiDeliveroo')}"></label>
+    <label>Publicidad Glovo € <small>anuncios / Ads de Glovo, neto</small><input type="number" step="0.01" min="0" id="fin-m-publig" value="${v('publiGlovo')}" placeholder="${ph('publiGlovo')}"></label>
     <label>Mantenimiento Glovo € <small>"Costo di manutenzione"</small><input type="number" step="0.01" min="0" id="fin-m-mant" value="${v('mantGlovo')}" placeholder="${ph('mantGlovo')}"></label>
     <label>Prime Glovo € <small>"Supplemento Glovo Prime"</small><input type="number" step="0.01" min="0" id="fin-m-prime" value="${v('primeGlovo')}" placeholder="${ph('primeGlovo')}"></label>
     <label>Días hábiles <small>(lun a sáb: ${finHabilesDef(y,m)})</small><input type="number" step="1" min="1" max="31" id="fin-m-hab" value="${v('diasHabiles')}" placeholder="${finHabilesDef(y,m)}"></label>`;
 }
 function finLeerMes(){
   const g=id=>{ const t=document.getElementById(id).value.trim(); return t===''?null:Number(t); };
-  const x={publiDeliveroo:g('fin-m-publi'), mantGlovo:g('fin-m-mant'), primeGlovo:g('fin-m-prime'), diasHabiles:g('fin-m-hab')};
+  const x={publiDeliveroo:g('fin-m-publi'), publiGlovo:g('fin-m-publig'), mantGlovo:g('fin-m-mant'), primeGlovo:g('fin-m-prime'), diasHabiles:g('fin-m-hab')};
   Object.keys(x).forEach(k=>{ if(x[k]===null || isNaN(x[k])) delete x[k]; });
   if(Object.keys(x).length) finMesesEdit[finMesCfg]=x; else delete finMesesEdit[finMesCfg];
 }
