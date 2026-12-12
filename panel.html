@@ -5711,6 +5711,70 @@ window.delCopiarRuta = function(franja){
     .catch(()=> alert('No se pudo copiar. Seleccionalo a mano.'));
 };
 
+// ── DELIVERY: clásicas y especiales por separado, con su importe ──
+// Mismos precios que delivery.html (desde 04/11/2026): 1 a 11 empanadas
+// clásica €4,00 y especial €4,50; desde 12, todas a €4,00.
+const DEL_PRECIOS_EMP = { desde:12, bajo:{classica:4.00, speciale:4.50}, alto:{classica:4.00, speciale:4.00} };
+function delSplit(s){
+  const cla={}, spe={}; let nCl=0, nSp=0;
+  Object.entries(s.flavors||{}).forEach(([k,q])=>{
+    q=parseInt(q)||0; if(!q) return;
+    const n=delInterno(k);
+    if(tipoDeSabor(n)==='speciale'){ spe[n]=(spe[n]||0)+q; nSp+=q; } else { cla[n]=(cla[n]||0)+q; nCl+=q; }
+  });
+  const t=(nCl+nSp)>=DEL_PRECIOS_EMP.desde ? DEL_PRECIOS_EMP.alto : DEL_PRECIOS_EMP.bajo;
+  return {cla, spe, nCl, nSp, imCl:nCl*t.classica, imSp:nSp*t.speciale};
+}
+function delLineaTipos(s){
+  const x=delSplit(s);
+  return `<div class="del-dato">Clásicas <b>${x.nCl}</b> · ${dinero(eur(x.imCl))} &nbsp;—&nbsp; Especiales <b>${x.nSp}</b> · ${dinero(eur(x.imSp))}</div>`;
+}
+// Hoja para imprimir el pedido de un cliente (como la precomanda de TAVOLO)
+window.delAnteprima=function(id){
+  const s=delSolicitudes.find(x=>x.id===id);
+  if(!s){ alert('No encuentro el pedido '+id+'.'); return; }
+  const x=delSplit(s);
+  const filas=o=>Object.entries(o).sort((a,b)=>b[1]-a[1]).map(([n,q])=>`<tr><td>${tavEsc(n)}</td><td class="q">${q}</td></tr>`).join('');
+  const pagado = s.estado==='confirmada' || s.estado==='programada';
+  const envio = s.envio||delEnvio;
+  const ahora=new Date();
+  const html=`<!doctype html><html><head><meta charset="utf-8"><title>Delivery ${tavEsc(s.id)}</title>
+  <style>
+    @page{ margin:8mm; }
+    body{ font-family:Arial,Helvetica,sans-serif; color:#000; margin:0; }
+    .w{ max-width:76mm; margin:0 auto; }
+    h1{ font-size:20px; margin:0 0 2px; text-transform:uppercase; }
+    .m{ font-size:13px; margin-bottom:8px; line-height:1.4; text-transform:uppercase; }
+    .tot{ font-size:26px; font-weight:800; border:2px solid #000; text-align:center; padding:4px; margin:8px 0; }
+    h2{ font-size:13px; margin:12px 0 4px; border-bottom:1px solid #000; text-transform:uppercase; }
+    table{ width:100%; border-collapse:collapse; font-size:14px; }
+    td{ padding:2px 0; border-bottom:1px dotted #999; }
+    td.q{ text-align:right; font-weight:800; width:40px; font-size:16px; }
+    td.e{ text-align:right; width:80px; }
+    .pago{ font-size:14px; font-weight:800; text-align:center; border:1px dashed #000; padding:4px; margin-top:8px; }
+    .pie{ font-size:10px; margin-top:10px; text-align:center; }
+  </style></head><body><div class="w">
+    <h1>Delivery · ${tavEsc(s.id)}</h1>
+    <div class="m">${s.fecha?delFechaLegible(s.fecha)+' · ':''}${tavEsc(s.franja||'')}<br>
+      <b>${tavEsc(s.name||'—')}</b> · ${tavEsc(s.phone||'—')}<br>
+      ${tavEsc(s.address||'—')}${s.details?'<br>Timbre: '+tavEsc(s.details):''}${s.distKm?' · '+Number(s.distKm).toFixed(1)+' km':''}</div>
+    <div class="tot">${x.nCl+x.nSp} EMPANADAS</div>
+    <h2>Clásicas · ${x.nCl}</h2><table>${filas(x.cla)||'<tr><td>—</td></tr>'}</table>
+    <h2>Especiales · ${x.nSp}</h2><table>${filas(x.spe)||'<tr><td>—</td></tr>'}</table>
+    <h2>Importe</h2><table>
+      <tr><td>Clásicas (${x.nCl})</td><td class="e">${eur(x.imCl)}</td></tr>
+      <tr><td>Especiales (${x.nSp})</td><td class="e">${eur(x.imSp)}</td></tr>
+      <tr><td>Envío</td><td class="e">${eur(envio)}</td></tr>
+      <tr><td><b>Total</b></td><td class="e"><b>${eur(s.total||0)}</b></td></tr>
+    </table>
+    <div class="pago">${pagado?'PAGO CONFIRMADO':'PAGO A CONFIRMAR'}</div>
+    <div class="pie">Impresa a las ${ahora.toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'})}</div>
+  </div><script>window.onload=()=>{ setTimeout(()=>window.print(),200); };<\/script></body></html>`;
+  const w=window.open('','_blank');
+  if(!w){ alert('El navegador bloqueó la ventana. Permití las ventanas emergentes para el panel y probá de nuevo.'); return; }
+  w.document.open(); w.document.write(html); w.document.close();
+};
+
 function delRender(){
   // Hoy y días siguientes van separados: lo de otro día no se entrega hoy
   const hoyD = cocHoy();
@@ -5756,9 +5820,11 @@ function delRender(){
         <div class="del-dato"><b>${MAY(s.name||'—')}</b> · ${s.phone||'—'}</div>
         <div class="del-dato">${MAY(s.address||'—')}${s.details?' · Timbre: '+MAY(s.details):''}${s.distKm?' · '+s.distKm.toFixed(1)+' km':''}</div>
         <div class="del-items">${s.qty} empanadas — ${items}</div>
+        ${delLineaTipos(s)}
         <div class="del-dato">${dinero(eur(s.subtotal||0))} + ${dinero(eur(s.envio||delEnvio))} de envío = <b>${dinero(eur(s.total||0))}</b></div>
         <div class="del-acciones">
           <button class="del-btn ok" onclick="delConfirmar('${s.id}')">✓ Confirmar pago</button>
+          <button class="del-btn" onclick="delAnteprima('${s.id}')">🖨 Anteprima</button>
           <button class="del-btn est" onclick="delEditar('${s.id}')">✏️ Modificar</button>
           <button class="del-btn no" onclick="delRechazar('${s.id}')">✕ No llegó</button>
           <button class="del-btn no" onclick="delBorrar('${s.id}')">🗑 Borrar</button>
@@ -5784,8 +5850,11 @@ function delRender(){
         </div>
         <div class="del-dato"><b>${MAY(s.name||'—')}</b> · ${s.phone||'—'}</div>
         <div class="del-dato">${MAY(s.address||'—')}${s.details?' · Timbre: '+MAY(s.details):''}${s.distKm?' · '+Number(s.distKm).toFixed(1)+' km':''}</div>
-        <div class="del-items">${s.qty} empanadas</div>
+        <div class="del-items">${s.qty} empanadas — ${Object.entries(s.flavors||{}).map(([k,q])=>`${delInterno(k)} ×${q}`).join(' · ')}</div>
+        ${delLineaTipos(s)}
+        <div class="del-dato">${dinero(eur(s.subtotal||0))} + ${dinero(eur(s.envio||delEnvio))} de envío = <b>${dinero(eur(s.total||0))}</b></div>
         <div class="del-acciones">
+          <button class="del-btn" onclick="delAnteprima('${s.id}')">🖨 Anteprima</button>
           <button class="del-btn est" onclick="delEditar('${s.id}')">✏️ Modificar</button>
           <button class="del-btn no" onclick="delCancelarConfirmada('${s.id}')">🗑 Cancelar entrega</button>
         </div>
@@ -5829,8 +5898,9 @@ function delRender(){
           <div class="del-dato"><b>${MAY(s.name||'—')}</b> · ${s.phone||'—'}</div>
           <div class="del-dato">${MAY(s.address||'—')}${s.details?' · Timbre: '+MAY(s.details):''}${s.distKm?' · '+Number(s.distKm).toFixed(1)+' km':''}</div>
           <div class="del-items">${s.qty} empanadas — ${items}</div>
+          ${delLineaTipos(s)}
           <div class="del-dato">${dinero(eur(s.subtotal||0))} + ${dinero(eur(s.envio||delEnvio))} de envío = <b>${dinero(eur(s.total||0))}</b></div>
-          <div class="del-acciones">${botones}</div>
+          <div class="del-acciones">${botones}<button class="del-btn" onclick="delAnteprima('${s.id}')">🖨 Anteprima</button></div>
           <div id="edit-${s.id}"></div>
         </div>`;
       });
