@@ -204,6 +204,20 @@ input[type="date"], input[type="number"], input[type="email"], input[type="passw
 .fin-nota{font-size:11px;color:#999;margin-top:8px;}
 .fin-alerta{background:#fee2e2;color:#991b1b;border-radius:8px;padding:10px 14px;font-size:12px;font-weight:700;margin-bottom:12px;}
 .fin-eq{background:#f0f9ff;border-color:#bae6fd;}
+/* Detalle de costos (al lado del cuadro de ganancia) */
+.fin-det-tit{font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#111;font-weight:700;margin-bottom:6px;}
+.fin-det-tab{width:100%;border-collapse:collapse;font-size:12px;margin-top:8px;}
+.fin-det-tab th{text-align:right;font-size:10px;letter-spacing:1px;text-transform:uppercase;color:#888;font-weight:700;padding:4px 0;border-bottom:1px solid #ddd;}
+.fin-det-tab th:first-child{text-align:left;color:#111;}
+.fin-det-tab td{text-align:right;padding:3px 0;border-bottom:1px dashed #f0f0f0;white-space:nowrap;}
+.fin-det-tab td:first-child{text-align:left;white-space:normal;padding-right:8px;}
+.fin-det-tab td small{color:#999;font-size:10px;}
+.fin-det-tab tr.tot td{font-weight:700;border-top:1px solid #111;border-bottom:none;}
+/* Punto de equilibrio: abajo, centrado y más chico */
+.fin-eq-chico{max-width:520px;margin:0 auto 18px;text-align:center;padding:12px 18px;}
+.fin-eq-chico .fin-eq-num{font-size:28px;margin:4px 0 6px;}
+.fin-eq-chico .fin-eq-row{text-align:left;}
+.fin-eq-chico .fin-eq-det{text-align:left;}
 .fin-eq-tit{font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#0369a1;font-weight:700;}
 .fin-eq-num{font-size:40px;font-weight:700;color:#0c4a6e;margin:6px 0 10px;}
 .fin-eq-num span{font-size:12px;font-weight:500;color:#0369a1;}
@@ -7162,6 +7176,33 @@ function finCalcular(r){
   return {F, per, merc, mc, ganPer, resultado, techo, ok, mcEmp, fijoMes, fijoDia, eq, diasVenta, prom,
           dif: eq!==null ? prom-eq : null, canales};
 }
+// Detalle de costos del período: fijos por concepto, costos del mes por campo
+// y comisiones por plataforma. Usa exactamente las mismas reglas que finPeriodo.
+const FIN_NOMBRES_MES={publiDeliveroo:'Publicidad Deliveroo', publiGlovo:'Publicidad Glovo', mantGlovo:'Mantenimiento Glovo', primeGlovo:'Prime Glovo'};
+function finDetalleCostos(r, c){
+  const per=c.per, hasta=cocFechaStr(r.hasta);
+  const fijos=(FIN.fijos||[]).map(x=>{
+    let v=0;
+    const d=new Date(r.desde.getFullYear(),r.desde.getMonth(),r.desde.getDate());
+    const fin=new Date(r.hasta.getFullYear(),r.hasta.getMonth(),r.hasta.getDate());
+    while(d<=fin){ v+=(Number(finValorEn(x.hist, cocFechaStr(d), 0))||0)/finDiasMes(d.getFullYear(), d.getMonth()+1); d.setDate(d.getDate()+1); }
+    return {n:x.n, mes:Number(finValorEn(x.hist, hasta, 0))||0, per:v};
+  });
+  const ult=per.meses.length?per.meses[per.meses.length-1].clave:null;
+  const mes=FIN_CAMPOS_MES.map(k=>{
+    let v=0; per.meses.forEach(m=>{ v+=(finCostosMesDatos(m.clave).x[k]||0)*m.dias/m.diasMes; });
+    const du=ult?finCostosMesDatos(ult):null;
+    const de=du&&du.origen[k]&&du.origen[k]!==ult?du.origen[k].split('-').reverse().join('/'):'';
+    return {n:FIN_NOMBRES_MES[k], mes:du?du.x[k]:0, per:v, de};
+  });
+  const pct=k=>{ const x=finComision(k); return (x<=1?x*100:x).toLocaleString('it-IT',{maximumFractionDigits:1})+'%'; };
+  const com=c.canales.filter(({k,v})=>v.comision>0.004).map(({k,nombre,v})=>{
+    const p=finComision(k), frac=p<=1?p:p/100;
+    return {n:nombre, pedidos:v.pedidos, v:v.comision, pct:pct(k), base:frac?v.comision/frac:0};
+  });
+  return {fijos, fijosMes:fijos.reduce((a,x)=>a+x.mes,0), fijosPer:fijos.reduce((a,x)=>a+x.per,0),
+          mes, mesMes:mes.reduce((a,x)=>a+x.mes,0), mesPer:mes.reduce((a,x)=>a+x.per,0), com};
+}
 function finPintar(r){
   const c=finCalcular(r), F=c.F, per=c.per;
   window.__finControl={ganancia:c.ganPer, techo:c.techo, ok:c.ok};   // para revisarlo desde la consola
@@ -7193,10 +7234,32 @@ function finPintar(r){
   if(sinCostosMes.length) h+=`<div class="fin-nota">Sin costos del período cargados para ${sinCostosMes.join(', ')} (⚙️ Parámetros).</div>`;
   h+='</div>';
 
-  // Punto de equilibrio: con el MARGEN DE CONTRIBUCIÓN por empanada
+  // ── DETALLE DE COSTOS: cómo se forma cada línea de costos del cuadro ──
+  const det=finDetalleCostos(r, c);
+  const dd=x=>x.split('-').reverse().slice(0,2).join('/');
+  const tfila=(n,mes,perio,cls)=>`<tr class="${cls||''}"><td>${n}</td><td>${mes===null?'':E(mes)}</td><td>${E(perio)}</td></tr>`;
+  h+=`<div class="fin-caja fin-det">
+      <div class="fin-det-tit">🧾 Detalle de costos · ${dd(cocFechaStr(r.desde))} → ${dd(cocFechaStr(r.hasta))} (${per.dias} días)</div>
+      <table class="fin-det-tab"><thead><tr><th>Costos fijos</th><th>Por mes</th><th>En el período</th></tr></thead><tbody>
+        ${det.fijos.map(x=>tfila(tavEsc(x.n), x.mes, x.per)).join('')}
+        ${tfila('Total costos fijos', det.fijosMes, det.fijosPer, 'tot')}
+      </tbody></table>
+      <table class="fin-det-tab"><thead><tr><th>Costos del período</th><th>Por mes</th><th>En el período</th></tr></thead><tbody>
+        ${det.mes.map(x=>tfila(x.n+(x.de?` <small>(de ${x.de})</small>`:''), x.mes, x.per)).join('')}
+        ${tfila('Total costos del período', det.mesMes, det.mesPer, 'tot')}
+      </tbody></table>
+      <table class="fin-det-tab"><thead><tr><th>Comisiones de plataformas</th><th>Sobre lo cobrado</th><th>En el período</th></tr></thead><tbody>
+        ${det.com.length?det.com.map(x=>`<tr><td>${x.n} <small>(${x.pedidos} pedidos)</small></td><td>${x.pct} de ${E(x.base)}</td><td>${E(x.v)}</td></tr>`).join(''):'<tr><td colspan="3">Sin pedidos de plataformas</td></tr>'}
+        ${tfila('Total comisiones', null, F.comision, 'tot')}
+      </tbody></table>
+      <div class="fin-fila res" style="margin-top:10px;"><span>Total de estos costos en el período</span><span class="fin-v">${E(det.fijosPer+det.mesPer+F.comision)}</span></div>
+      <div class="fin-nota">"Por mes" es el importe vigente al último día del período. "En el período" reparte cada mes por día: importe ÷ días del mes × días del período.</div>
+    </div></div>`;
+
+  // Punto de equilibrio: con el MARGEN DE CONTRIBUCIÓN por empanada (abajo, centrado)
   const n1=x=>x.toLocaleString('it-IT',{minimumFractionDigits:1,maximumFractionDigits:1});
   const mesTxt = per.mesEq ? per.mesEq.split('-').reverse().join('/') : '';
-  h+=`<div class="fin-caja fin-eq">
+  h+=`<div class="fin-caja fin-eq fin-eq-chico">
       <div class="fin-eq-tit">⚖️ Punto de equilibrio</div>
       <div class="fin-eq-num">${c.eq!==null?n1(c.eq):'—'}<span> empanadas por día</span></div>
       <div class="fin-eq-row"><span>Promedio real del período</span><b>${n1(c.prom)}</b></div>
@@ -7204,7 +7267,7 @@ function finPintar(r){
       <div class="fin-eq-det">Margen de contribución por empanada ${E(c.mcEmp)}<br>
         Costo fijo por día hábil ${E(c.fijoDia)} (${E(c.fijoMes)} ÷ ${per.habiles} días hábiles de ${mesTxt})<br>
         Promedio: ${F.emp} empanadas ÷ ${c.diasVenta} días con ventas</div>
-    </div></div>`;
+    </div>`;
 
   // Ganancia por canal: la tabla que muestra qué canal deja plata
   h+='<div class="s-mini-sub-title">Ganancia por canal · margen de contribución de cada pedido</div>';
