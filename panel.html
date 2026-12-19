@@ -6371,7 +6371,7 @@ window.exportStats=function(){
     ['Período seleccionado', d.empanadas, d.pedidos.length],
     [],
     ['PROMEDIO DIARIO', d.promedio!=null?r2(d.promedio):'—'],
-    ['Días trabajados (lun-sáb, sin feriados)', d.diasTrabajados||0],
+    ['Días trabajados (días con ventas)', d.diasTrabajados||0],
     [],
     ['Bebidas del período', d.bebidas],
     []
@@ -6771,24 +6771,17 @@ function diasTrabajados(desde, hasta){
 }
 
 // Promedio diario del período.
-// Los días se cuentan desde el PRIMER DÍA CON VENTAS del período (no desde su
-// inicio teórico) y hasta hoy como máximo. Si no, en "Todo el historial"
-// se dividiría por días en los que el local ni existía.
+// DÍA TRABAJADO = DÍA CON AL MENOS UNA VENTA CARGADA, sea lunes, domingo o
+// feriado. Un feriado en que abriste cuenta; un día en que no abriste, no.
+// Es el mismo criterio que usa el punto de equilibrio ("días con ventas"),
+// así los dos promedios dan igual. (pedidos ya viene sin consumo interno ni
+// devoluciones.)
 function promedioDiario(pedidos, desdePeriodo, hastaPeriodo){
   const emp=cE(pedidos);
   if(!pedidos.length || emp===0) return {promedio:null, dias:0, empanadas:emp};
-  let primera=null;
-  pedidos.forEach(o=>{
-    if(!o.timestamp||!o.timestamp.toDate) return;
-    const t=o.timestamp.toDate();
-    if(primera===null||t<primera) primera=t;
-  });
-  if(!primera) return {promedio:null, dias:0, empanadas:emp};
-  const ahora=new Date();
-  const desde = primera > desdePeriodo ? primera : desdePeriodo;
-  const hasta = hastaPeriodo > ahora ? ahora : hastaPeriodo;
-  const dias=diasTrabajados(desde, hasta);
-  return {promedio: dias>0 ? emp/dias : null, dias, empanadas:emp};
+  const dias=new Set();
+  pedidos.forEach(o=>{ if(cE([o])>0) dias.add(fechaDePedido(o)); });
+  return {promedio: dias.size>0 ? emp/dias.size : null, dias:dias.size, empanadas:emp};
 }
 
 // ═══════════════════════════════════════════════════════
@@ -7574,7 +7567,7 @@ async function sLoadData(){
   const os=await sFt(r.from,r.to),emp=cE(os),bebD=contarBebidas(os),beb=bebD.total;
   sCargarMes(r.from, r.to);   // el bloque de abajo sigue el mismo período
   const[tO,wO,mO]=await Promise.all([sP==='today'?os:sFt(sRng('today').from,sRng('today').to),sP==='week'?os:sFt(sRng('week').from,sRng('week').to),sP==='month'?os:sFt(sRng('month').from,sRng('month').to)]);
-  // Promedio diario del período (lunes a sábado, sin feriados italianos)
+  // Promedio diario del período: empanadas ÷ días con ventas
   // El promedio solo tiene sentido en un período acotado: hoy, ayer, semana,
   // mes o un rango de fechas elegido a mano. En "Todo el historial" no se calcula,
   // porque un promedio sobre años enteros no dice nada útil.
