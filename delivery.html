@@ -890,6 +890,24 @@ const FRANJAS_POR_DIA = {
   0: { mediodia: [], noche: [] }                                                           // domingo cerrado
 };
 
+// ═══ FIESTAS Y DÍAS ESPECIALES ═══
+// Por fecha exacta 'AAAA-MM-DD'. Manda sobre el horario semanal de arriba.
+// Para agregar otro día: una línea más. Las fechas pasadas no molestan.
+//   { mediodia: MEDIODIA_FRANJAS, noche: [] }  → solo mediodía (abierto hasta las 16:00)
+//   { mediodia: [], noche: [] }                → cerrado todo el día
+const FRANJAS_ESPECIALES = {
+  '2026-12-24': { mediodia: MEDIODIA_FRANJAS, noche: [] },   // Nochebuena: abierto hasta las 16:00
+  '2026-12-25': { mediodia: [], noche: [] },                 // Navidad: cerrado
+  '2026-12-31': { mediodia: MEDIODIA_FRANJAS, noche: [] },   // 31/12: abierto hasta las 16:00
+  '2027-01-01': { mediodia: [], noche: [] },                 // Año Nuevo: cerrado
+  '2027-01-02': { mediodia: [], noche: [] }                  // 02/01: cerrado
+};
+// Franjas de UNA fecha: la excepción si la hay; si no, las del día de la semana
+function franjasBaseDelDia(fechaStr){
+  if(FRANJAS_ESPECIALES[fechaStr]) return FRANJAS_ESPECIALES[fechaStr];
+  return FRANJAS_POR_DIA[new Date(fechaStr + 'T12:00:00').getDay()] || { mediodia: [], noche: [] };
+}
+
 // "key" es el nombre CANÓNICO (igual al que usa panel.html / Firestore "sabores").
 // NO cambiar key sin confirmar antes con el sistema del mostrador — es lo que
 // vincula el pedido con el stock real.
@@ -1535,7 +1553,7 @@ function horaTxt(h){ return String(Math.floor(h)).padStart(2,'0') + ':' + String
 function motivoDia(){
   if(state.fecha === hoyStr()) return 'hoy';
   if(state.diaPorLleno) return 'lleno';
-  const delDia = FRANJAS_POR_DIA[new Date().getDay()] || {};
+  const delDia = franjasBaseDelDia(hoyStr());
   const abreHoy = ['mediodia','noche'].some(tu => CONFIG.turnos[tu] && (delDia[tu] || []).length);
   return abreHoy ? 'cutoff' : 'cerrado';
 }
@@ -1645,6 +1663,22 @@ function renderInfoCard(lang){
     ? `DESPUÉS DE LAS ${horaTxt(ultimoCorte())}, EL PEDIDO ES PARA EL DÍA SIGUIENTE.`
     : `DOPO LE ${horaTxt(ultimoCorte())}, L'ORDINE È PER IL GIORNO DOPO.`;
   const ahora = diasPosibles()[0];
+  // Fiestas de los próximos 15 días (lo que difiere del horario semanal)
+  const fiestas = (()=>{
+    const hoy = hoyStr(), tope = fechaMas(15);
+    const dm = f => f.slice(8,10) + '/' + f.slice(5,7);
+    const sol = [], cer = [];
+    Object.keys(FRANJAS_ESPECIALES).sort().forEach(f=>{
+      if(f < hoy || f > tope) return;
+      const x = FRANJAS_ESPECIALES[f];
+      if(!(x.mediodia||[]).length && !(x.noche||[]).length) cer.push(dm(f));
+      else if(!(x.noche||[]).length) sol.push(dm(f));
+    });
+    const p = [];
+    if(sol.length) p.push((es ? '<b>' + sol.join(', ') + ':</b> SOLO MEDIODÍA (' : '<b>' + sol.join(', ') + ':</b> SOLO PRANZO (') + rangoFranjas(MEDIODIA_FRANJAS) + ')');
+    if(cer.length) p.push('<b>' + cer.join(', ') + ':</b> ' + (es ? 'CERRADO' : 'CHIUSO'));
+    return p.length ? (es ? '<b>FIESTAS</b><br>' : '<b>FESTIVITÀ</b><br>') + p.join('<br>') : '';
+  })();
   const fila = (ico, html) => `<div class="info-row"><span class="info-ico">${ico}</span><span>${html}</span></div>`;
   const envio = '€' + CONFIG.envio.toFixed(2).replace('.',',');
   box.innerHTML =
@@ -1656,6 +1690,7 @@ function renderInfoCard(lang){
      ${ahora ? `<div class="info-ahora">${es ? 'SI PEDÍS AHORA, ES PARA: ' : 'SE ORDINI ORA, È PER: '}${nombreDia(ahora, _infoLang)}</div>` : ''}
      ${fila('🕐', (es ? 'PEDIDOS ' : 'ORDINI ') + cortes + '. ' + despues)}
      ${fila('🛵', (es ? '<b>ENTREGAS</b><br>' : '<b>CONSEGNE</b><br>') + horarios)}
+     ${fiestas ? fila('🎄', fiestas) : ''}
      ${fila('👥', es
         ? `MÁXIMO <b>${CONFIG.cupoPorFranja} ENTREGAS POR FRANJA</b>. AL ELEGIRLA TE LA GUARDAMOS ${HOLD_MS/60000} MINUTOS.`
         : `MASSIMO <b>${CONFIG.cupoPorFranja} CONSEGNE PER FASCIA</b>. QUANDO LA SCEGLI TE LA TENIAMO ${HOLD_MS/60000} MINUTI.`)}
@@ -1810,8 +1845,7 @@ setInterval(()=>{
 // Junta las franjas de los turnos activos para ese día, sacando las de un turno
 // cuyo cutoff ya pasó si la fecha elegida es justamente hoy.
 function franjasDisponiblesDelDia(fechaStr){
-  const d = new Date(fechaStr + 'T00:00:00');
-  const delDia = FRANJAS_POR_DIA[d.getDay()] || { mediodia: [], noche: [] };
+  const delDia = franjasBaseDelDia(fechaStr);
   const esHoy = fechaStr === hoyStr();
   const horaActual = new Date().getHours() + new Date().getMinutes()/60;
 
@@ -1834,10 +1868,15 @@ function renderFranjas(){
     // Dos motivos distintos, y al cliente le sirve saber cuál es:
     // domingo cerrado, o ya pasaron los cortes de hoy.
     const esDomingo = new Date().getDay() === 0;
+    const hoyBase = franjasBaseDelDia(hoyStr());
+    const feriadoHoy = !esDomingo && !!FRANJAS_ESPECIALES[hoyStr()] && !(hoyBase.mediodia||[]).length && !(hoyBase.noche||[]).length;
     const box = document.getElementById('sinFranjas');
     if(box){
       box.className = 'sin-franjas show';
-      box.innerHTML = esDomingo
+      box.innerHTML = feriadoHoy
+        ? `<div class="sf-tit">${state.lang==='it' ? 'OGGI SIAMO CHIUSI' : 'HOY ESTAMOS CERRADOS'}</div>
+           <div class="sf-txt">${state.lang==='it' ? 'Oggi è festa: torna nei prossimi giorni!' : 'Hoy es feriado: ¡volvé en los próximos días!'}</div>`
+        : esDomingo
         ? `<div class="sf-tit">${state.lang==='it' ? 'OGGI SIAMO CHIUSI' : 'HOY ESTAMOS CERRADOS'}</div>
            <div class="sf-txt">${state.lang==='it'
              ? 'La domenica non consegniamo. Ti aspettiamo da lunedì!'
