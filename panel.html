@@ -303,6 +303,29 @@ body.print-stats .period-tabs,body.print-stats .export-bar,body.print-stats .s-l
   body.print-stats > *:not(#stats-panel){display:none!important;}
   html:has(body.print-stats) > *:not(head):not(body){display:none!important;}
 }
+/* ── IMPRESIÓN DE STOCK (botón 🖨 Imprimir PDF) ──
+   Igual que STATS, pero en 1 hoja: total, control de consegna, alertas y stock
+   por sabor con los freezers. No van los botones ni el detalle de movimientos. */
+#stock-print-head{display:none;}
+body.print-stock .stock-panel{width:1000px;max-width:none;padding:0;margin:0 auto;}
+body.print-stock #stock-print-head{display:block;border-bottom:2px solid #111;padding-bottom:8px;margin-bottom:14px;}
+body.print-stock .sph-tit{font-size:18px;font-weight:700;letter-spacing:2px;}
+body.print-stock .sph-sub{font-size:12px;color:#555;margin-top:3px;letter-spacing:.5px;}
+body.print-stock .stock-fila-controles,body.print-stock .ddt-selector-row,body.print-stock .stock-filters,
+body.print-stock #pleg-stock-tabla,body.print-stock .plegable-flecha,body.print-stock .fab-btn{display:none!important;}
+body.print-stock #pleg-stock-chart .plegable-cuerpo{display:block;}      /* sale aunque esté plegado */
+body.print-stock .ddt-cards{grid-template-columns:repeat(4,1fr);}
+body.print-stock .stock-bar-fill{transition:none;}
+body.print-stock .ddt-label,body.print-stock .stock-total-label{opacity:.8;}
+body.print-stock .ddt-sub{opacity:.9;}
+body.print-stock .plegable-info{color:#666;}
+@media print {
+  body.print-stock{background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+  body.print-stock .stock-panel{zoom:var(--print-zoom,0.7);}
+  body.print-stock .ddt-card,body.print-stock .stock-bar-row,body.print-stock .stock-alert{break-inside:avoid;}
+  body.print-stock > *:not(#stock-panel){display:none!important;}
+  html:has(body.print-stock) > *:not(head):not(body){display:none!important;}
+}
 @media print {
   body{background:#fff;} .header,.stats-bar,.card-footer,.no-print{display:none!important;}
   .orders-grid{grid-template-columns:1fr;gap:12px;} .order-card{break-inside:avoid;border:1px solid #ccc;}
@@ -1260,6 +1283,7 @@ body.print-stats .period-tabs,body.print-stats .export-bar,body.print-stats .s-l
 
 <!-- STOCK PANEL -->
 <div class="stock-panel" id="stock-panel">
+  <div id="stock-print-head"><div class="sph-tit">DON SALO TORINO · STOCK</div><div class="sph-sub" id="stock-print-sub"></div></div>
   <!-- Renglón 1: total, centrado -->
   <div class="stock-fila-total">
     <div class="stock-total-box">
@@ -1277,6 +1301,7 @@ body.print-stats .period-tabs,body.print-stats .export-bar,body.print-stats .s-l
     <button class="stock-add-btn" style="background:#fff;color:#111;border:1px solid #ddd;" onclick="openSaborModal()">+ Agregar Sabor</button>
     <button class="stock-add-btn" onclick="openInventarioModal()">+ Cargar Stock</button>
     <button class="stock-add-btn" style="background:#0369a1;" onclick="openDdtModal()">🚚 Consegna</button>
+    <button class="stock-add-btn" onclick="imprimirStock()">🖨 Imprimir PDF</button>
   </div>
   <!-- Renglón 3: control del DDT -->
   <div class="stock-fila-ddt">
@@ -6292,6 +6317,32 @@ window.imprimirStats=function(){
     document.body.classList.remove('print-stats');
     document.documentElement.style.removeProperty('--print-zoom');
     document.getElementById('print-stats-page')?.remove();
+  };
+  window.addEventListener('afterprint', limpiar, {once:true});
+  setTimeout(()=>window.print(), 60);
+};
+
+// ── IMPRIMIR STOCK EN PDF ──
+// Lo que se ve arriba de los filtros de fecha, en 1 hoja A4. Usa las mismas
+// medidas de hoja que STATS. El detalle de movimientos no se imprime.
+window.imprimirStock=function(){
+  const tot=(document.getElementById('stock-total-num').textContent||'').trim();
+  if(!/\d/.test(tot)){ alert('Esperá a que termine de cargar el stock.'); return; }
+  const a=new Date();
+  document.getElementById('stock-print-sub').textContent =
+    'Impreso el '+a.toLocaleDateString('es-AR')+' a las '+a.toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit',hour12:false});
+  const pg=document.createElement('style');
+  pg.id='print-stock-page';
+  pg.textContent='@page{size:A4 portrait;margin:10mm;}';
+  document.head.appendChild(pg);
+  document.body.classList.add('print-stock');
+  const alto=document.getElementById('stock-panel').scrollHeight;
+  const z=Math.max(0.35, Math.min((PRINT_HOJA_W-6)/PRINT_ANCHO, (PRINT_HOJA_H-30)/Math.max(alto,1)));
+  document.documentElement.style.setProperty('--print-zoom', z.toFixed(3));
+  const limpiar=()=>{
+    document.body.classList.remove('print-stock');
+    document.documentElement.style.removeProperty('--print-zoom');
+    document.getElementById('print-stock-page')?.remove();
   };
   window.addEventListener('afterprint', limpiar, {once:true});
   setTimeout(()=>window.print(), 60);
