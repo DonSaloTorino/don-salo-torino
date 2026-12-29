@@ -303,6 +303,11 @@ body.print-stats .period-tabs,body.print-stats .export-bar,body.print-stats .s-l
   body.print-stats > *:not(#stats-panel){display:none!important;}
   html:has(body.print-stats) > *:not(head):not(body){display:none!important;}
 }
+/* Título UNID.: clic para ordenar por cantidad */
+.stock-orden{font:inherit;letter-spacing:inherit;color:#555;background:#fff;border:1px solid #ddd;border-radius:6px;padding:4px 8px;cursor:pointer;white-space:nowrap;}
+.stock-orden:hover{border-color:#111;color:#111;}
+.stock-orden.activo{background:#111;border-color:#111;color:#fff;}
+body.print-stock .stock-orden{background:none;border-color:transparent;color:#777;}
 /* ── IMPRESIÓN DE STOCK (botón 🖨 Imprimir PDF) ──
    Igual que STATS, pero en 1 hoja: total, control de consegna, alertas y stock
    por sabor con los freezers. No van los botones ni el detalle de movimientos. */
@@ -8210,10 +8215,24 @@ const CAJA_UNIDADES=50;
 const FREEZERS=[22,28];
 
 let stockChartEntries=[];
+// Orden de la lista por sabor. Clic en UNID.: mayor a menor → menor a mayor →
+// orden del menú. Se recuerda en este navegador.
+let stockChartOrden='menu', stockChartUltimo;
+try{ const o=localStorage.getItem('stockChartOrden'); if(o==='desc'||o==='asc') stockChartOrden=o; }catch(e){}
+window.stockChartOrdenar=function(){
+  stockChartOrden = stockChartOrden==='menu' ? 'desc' : stockChartOrden==='desc' ? 'asc' : 'menu';
+  try{ localStorage.setItem('stockChartOrden', stockChartOrden); }catch(e){}
+  stockRenderChart(stockChartUltimo);
+};
 function stockRenderChart(sourceData){
+  stockChartUltimo=sourceData;   // para reordenar lo mismo que se está viendo
   const bySabor=stockCalcBySabor(sourceData);
   const chartDiv=document.getElementById('stock-chart');
   const entries=EMP.map(e=>[e.nombre, bySabor[e.nombre]||{stock:0}]);
+  if(stockChartOrden!=='menu'){
+    const sg=stockChartOrden==='desc'?-1:1;
+    entries.sort((a,b)=>sg*((a[1].stock||0)-(b[1].stock||0)));
+  }
   stockChartEntries=entries; // guardado para exportar a Excel lo mismo que se ve
   const max=Math.max(...entries.map(([,v])=>Math.max(0,v.stock)),1);
   chartDiv.innerHTML=entries.map(([sabor,v])=>{
@@ -8258,7 +8277,7 @@ function stockRenderChart(sourceData){
   const capacidad=FREEZERS.reduce((a,b)=>a+b,0);
   const enStock=totLlenas+totAbiertas;
   const disponibles=capacidad-enStock;
-  const head=`<div class="stock-bar-head"><span>UNID.</span><span>CAJAS</span></div>`;
+  const head=`<div class="stock-bar-head"><button type="button" class="stock-orden${stockChartOrden==='menu'?'':' activo'}" onclick="stockChartOrdenar()" title="Ordenar por cantidad">UNID. ${stockChartOrden==='desc'?'▼':stockChartOrden==='asc'?'▲':'⇅'}</button><span>CAJAS</span></div>`;
   const resumen=`<div class="freezer-resumen">
       ${FREEZERS.map((c,i)=>`<div><span>Freezer ${i+1}</span><b>${c}</b></div>`).join('')}
       <div><span>Total</span><b>${capacidad}</b></div>
